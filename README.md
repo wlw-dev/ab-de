@@ -6,7 +6,7 @@ AB Desktop Environment 是面向 Linux 掌机的原生 Wayland 桌面。上游 [
 
 ## 掌机 MVP
 
-已在 RG Cube XX 的 Debian 13 ARM64、720 × 720 面板上启动 niri 26.04，验证了手柄打开启动器和在 foot 中启动 htop。当前支持 H700 Gamepad 的 Linux 64 位事件格式。其他设备需补充映射。
+AB DE 只接收逻辑按键。Linux 64 位宿主可读取系统指定的 evdev 节点和键表，设备识别、面板、驱动及供电由系统维护。未提供手柄参数时仍能通过键盘或触摸操作启动器。
 
 | 按键 | 实机行为 |
 |---|---|
@@ -49,23 +49,32 @@ cd ab-de
 cargo test --locked
 cargo build --locked --release
 python3 tests/launcher.py target/release/ab-de
+python3 tests/evdev.py target/release/ab-de
 base="$HOME/.local/share/ab-de"
 apps="$HOME/.local/share/ab/manuscripts"
 mkdir -p "$base/bin" "$apps"
 install -m755 target/release/ab-de "$base/bin/"
 install -m755 session/start "$base/"
-install -m644 session/config.kdl session/rgcubexx.kdl session/launcher.py session/launcher.abm "$base/"
+install -m644 session/config.kdl session/launcher.py session/launcher.abm "$base/"
 cp -n session/manuscripts/*.abm "$apps/"
 niri validate -c "$base/config.kdl"
 ```
 
 在本地活动文本终端运行 `~/.local/share/ab-de/start`。启动时自动打开应用列表。外接键盘可按 Mod+Shift+E 退出会话。退出会关闭当前会话的窗口，请先保存工作。默认启动目标不变。若自行编译 niri，可以把二进制放到 `$base/bin/`。掌机测试使用官方 v26.04 源码和锁定依赖，在 Debian 13 ARM64 构建容器运行 `cargo build --release --locked --no-default-features --bin niri`。
 
-### RG Cube XX 的显示设置
+### 系统接入
 
-设备树匹配 `anbernic,rgcubexx` 时，启动脚本选择 [掌机配置](session/rgcubexx.kdl)。使用 Smithay 的传统 DRM 提交路径，禁用硬件光标平面、直接扫描输出与动画，等待帧渲染完成再提交。上游 niri 管理窗口、布局和焦点环。其他设备继续使用通用配置。调试选项是针对 niri 26.04 验证的，升级前应重新检查。
+由系统启动器在调用 `start` 前设置以下可选参数。需要板级显示兼容选项的设备请使用各自的系统入口，升级时先更新该入口。通用脚本不会探测机型或选择专用显示设置。
 
-实机曾出现整机失联、niri 收到 SIGILL 与 DRM 属性读取错误。使用 niri 的 Spawn 接口反复启动应用时，测试机的 7.2.0 内核还在回收进程内存时报告两次 Oops。当前版本由 Rust 宿主直接执行参数数组并回收子进程。改动后曾完成两轮启动与切窗，但另一次重复启动监视器时系统又失去响应。根因待查，当前版本不适合承载未保存的工作。这里的设置用于兼容性测试，保留文本启动。不要在未验证的设备上直接启用开机接管。
+| 环境变量 | 含义 |
+|---|---|
+| `AB_NIRI_CONFIG` | 完整 niri 配置的绝对路径。默认 `$AB_DE_HOME/config.kdl`。外部配置可用 include 引入通用布局和启动项 |
+| `AB_INPUT_DEVICE` | 系统已选择、当前用户可读的 evdev 设备绝对路径 |
+| `AB_INPUT_MAP` | UTF-8 格式键表的绝对路径，每行一个十进制 EV_KEY 键码和一个逻辑键，以空白分隔，支持 # 注释 |
+
+后两个变量需成对提供。比如测试表可写成 `20 LB` 和 `21 RB` 两行，实际数值由硬件层提供。允许 MENU、LB、RB、LT、RT、UP、DOWN、LEFT、RIGHT、A、B、X、Y、L3、R3。未知键名、重复键码或空表会拒绝启动输入宿主。宿主只在启动时读表一次，随后阻塞读取按下和释放，忽略系统重复事件。换设备或改表后需重启宿主。设备断开时输入宿主退出，当前版本不支持自动热插拔重连。
+
+`ab-de --stdin` 可直接接收每行一个逻辑键名，释放时加 `-` 前缀，便于测试。设备键表不进入 Manuscript 或 Agent 上下文。应用映射与全局路由仍分别由 Manuscript 和 AB Core 负责。
 
 ## 浏览器交互设计稿
 

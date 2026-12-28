@@ -6,9 +6,4 @@ export AB_MANUSCRIPTS="${AB_MANUSCRIPTS:-$HOME/.local/share/ab/manuscripts}"
 export PATH="$AB_DE_HOME/bin:$AB_DE_HOME/tools/usr/bin:/usr/local/bin:/usr/bin:/bin"
 export GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland XDG_SESSION_TYPE=wayland
 unset DISPLAY WAYLAND_DISPLAY NIRI_SOCKET
-config="$AB_DE_HOME/config.kdl"
-if [ -r /proc/device-tree/compatible ] && tr '\000' '\n' < /proc/device-tree/compatible | grep -qx 'anbernic,rgcubexx'; then
-    export SMITHAY_USE_LEGACY=1
-    config="$AB_DE_HOME/rgcubexx.kdl"
-fi
-exec niri -c "$config"
+exec niri -c "${AB_NIRI_CONFIG:-$AB_DE_HOME/config.kdl}"

@@ -1,4 +1,4 @@
-// 720 × 720：沿用 niri 的焦点环、列布局和默认动画。
+// 沿用 niri 的焦点环、列布局和默认动画。
 layout {
     gaps 12
     default-column-width { proportion 0.94; }

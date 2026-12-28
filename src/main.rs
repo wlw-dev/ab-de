@@ -1,9 +1,10 @@
 //! Linux 掌机宿主。输入事件阻塞读取，不轮询焦点。应用清单只在打开 Menu 时更新。
+mod input;
 use ab_core::{Catalog, Manuscript, Route, route};
 use serde_json::{Value, json};
 use std::{
-    env, fs,
-    io::{self, BufRead, BufReader, Read, Write},
+    env,
+    io::{self, BufRead, BufReader, Write},
     os::unix::net::UnixStream,
     path::{Path, PathBuf},
     process::{ChildStdin, Command, Stdio},
@@ -16,72 +17,6 @@ enum Event {
     Key(String, bool),
     Choice(u64, Option<usize>),
     Stop,
-}
-
-fn h700(code: u16) -> Option<&'static str> {
-    Some(match code {
-        316 => "MENU",
-        310 => "LB",
-        311 => "RB",
-        312 => "LT",
-        313 => "RT",
-        305 => "A",
-        304 => "B",
-        307 => "X",
-        308 => "Y",
-        317 => "L3",
-        318 => "R3",
-        544 => "UP",
-        545 => "DOWN",
-        546 => "LEFT",
-        547 => "RIGHT",
-        _ => return None,
-    })
-}
-
-fn controller() -> io::Result<fs::File> {
-    for e in fs::read_dir("/sys/class/input")? {
-        let e = e?;
-        if e.file_name().to_string_lossy().starts_with("event")
-            && fs::read_to_string(e.path().join("device/name"))
-                .is_ok_and(|v| v.trim() == "H700 Gamepad")
-        {
-            return fs::File::open(Path::new("/dev/input").join(e.file_name()));
-        }
-    }
-    Err(io::Error::other("没有 H700 手柄"))
-}
-
-fn input(tx: Sender<Event>, mut pad: Option<fs::File>) -> io::Result<()> {
-    if let Some(f) = pad.as_mut() {
-        // Linux 64 位 input_event，时间戳后依次是 type、code、value。
-        let mut buf = [0u8; 24];
-        loop {
-            f.read_exact(&mut buf)?;
-            let value = i32::from_ne_bytes(buf[20..24].try_into().unwrap());
-            if u16::from_ne_bytes([buf[16], buf[17]]) == 1
-                && matches!(value, 0 | 1)
-                && let Some(k) = h700(u16::from_ne_bytes([buf[18], buf[19]]))
-                && tx.send(Event::Key(k.into(), value == 1)).is_err()
-            {
-                break;
-            }
-        }
-    } else {
-        for line in io::stdin().lock().lines() {
-            let line = line?;
-            if tx
-                .send(Event::Key(
-                    line.trim_start_matches('-').into(),
-                    !line.starts_with('-'),
-                ))
-                .is_err()
-            {
-                break;
-            }
-        }
-    }
-    Ok(())
 }
 
 fn ipc(req: Value) -> io::Result<Value> {
@@ -237,11 +172,7 @@ fn main() -> io::Result<()> {
     let home = PathBuf::from(env::var_os("AB_DE_HOME").expect("AB_DE_HOME"));
     let dir = PathBuf::from(env::var_os("AB_MANUSCRIPTS").expect("AB_MANUSCRIPTS"));
     let launcher = Manuscript::read(&home.join("launcher.abm")).map_err(io::Error::other)?;
-    let pad = if env::args().any(|a| a == "--stdin") {
-        None
-    } else {
-        Some(controller()?)
-    };
+    let source = input::Source::open()?;
     let (tx, rx) = mpsc::channel();
     // 会话关闭时结束输入线程，防止下次登录后出现两个读手柄的进程。
     let mut session = UnixStream::connect(
@@ -253,14 +184,10 @@ fn main() -> io::Result<()> {
         let _ = io::copy(&mut session, &mut io::sink());
         let _ = end.send(Event::Stop);
     });
-    let events = tx.clone();
     tx.send(Event::Key("MENU".into(), true)).unwrap();
-    thread::spawn(move || {
-        if let Err(e) = input(events.clone(), pad) {
-            eprintln!("{e}")
-        }
-        let _ = events.send(Event::Stop);
-    });
+    if let Some(source) = source {
+        input::listen(source, tx.clone());
+    }
     let mut catalog = Catalog::default();
     let mut popup: Option<ChildStdin> = None;
     let mut epoch = 0;
@@ -350,9 +277,6 @@ mod tests {
             catalog.apps[1].resolve("B", &json!({})).unwrap()["name"],
             "window.close"
         );
-        assert_eq!(h700(316), Some("MENU"));
-        assert_eq!(h700(305), Some("A"));
-        assert_eq!(h700(304), Some("B"));
         let launcher = Manuscript::read(Path::new("session/launcher.abm")).unwrap();
         assert_eq!(launcher.resolve("A", &json!({})).unwrap()["name"], "open");
         assert_eq!(launcher.resolve("B", &json!({})).unwrap()["name"], "cancel");
