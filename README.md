@@ -2,6 +2,8 @@
 
 AB Desktop Environment 是面向 Linux 掌机的原生 Wayland 桌面。上游 [niri](https://github.com/niri-wm/niri) 管理滚动平铺、动画和焦点环，[AB Core](https://github.com/wlw-dev/ab-core) 负责 Manuscript 目录与输入路由，启动器是按需运行的 GTK 3 Layer Shell 窗口。
 
+[架构与平台边界](docs/architecture.md) · [开发约定](AGENTS.md)
+
 ![720 × 720 真机启动器](docs/launcher.png)
 
 ## 掌机 MVP
