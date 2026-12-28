@@ -16,7 +16,7 @@ AB Desktop Environment 是面向 Linux 掌机的原生 Wayland 桌面。上游 [
 | RT | 全局预留。当前会话未接入录音和 Agent |
 | 方向键、A/B/X/Y、L3/R3 | 由当前应用的 Manuscript 决定。Start、Select 留空 |
 
-启动器的 [独立 Manuscript](session/launcher.abm) 定义上、下、A 打开、B 取消。进入终端后 A 和 B 均为空。系统监视器自行将 B 映射为 q。文件管理器定义 A 打开、B 返回上级目录。
+启动器的 [独立 Manuscript](session/launcher.abm) 定义上、下、A 打开、B 取消。进入终端后 A 和 B 均为空。系统监视器自行将 B 映射为 window.close，按已核对的窗口 ID 请求 niri 关闭。文件管理器定义 A 打开、B 返回上级目录。
 
 ### 从 Manuscript 启动应用
 
@@ -30,7 +30,7 @@ kind: tui
 match: [htop]
 launch: {title: 系统监视器, requires: [htop], argv: [htop]}
 actions:
-  quit: {label: 退出, when: {}, run: {type: key, key: q}}
+  quit: {label: 退出, when: {}, run: {type: app.action, name: window.close}}
 bindings:
   - {trigger: {kind: press, key: B}, action: quit}
 ---
@@ -65,7 +65,7 @@ niri validate -c "$base/config.kdl"
 
 设备树匹配 `anbernic,rgcubexx` 时，启动脚本选择 [掌机配置](session/rgcubexx.kdl)。使用 Smithay 的传统 DRM 提交路径，禁用硬件光标平面、直接扫描输出与动画，等待帧渲染完成再提交。上游 niri 管理窗口、布局和焦点环。其他设备继续使用通用配置。调试选项是针对 niri 26.04 验证的，升级前应重新检查。
 
-实机曾出现整机失联、niri 收到 SIGILL 与 DRM 属性读取错误。使用 niri 的 Spawn 接口反复启动应用时，测试机的 7.2.0 内核还在回收进程内存时报告两次 Oops。当前版本由 Rust 宿主直接执行参数数组并回收子进程。这项改动不能证明已修复内核问题。这里的设置用于兼容性测试，保留文本启动。不要在未验证的设备上直接启用开机接管。
+实机曾出现整机失联、niri 收到 SIGILL 与 DRM 属性读取错误。使用 niri 的 Spawn 接口反复启动应用时，测试机的 7.2.0 内核还在回收进程内存时报告两次 Oops。当前版本由 Rust 宿主直接执行参数数组并回收子进程。改动后曾完成两轮启动与切窗，但另一次重复启动监视器时系统又失去响应。根因待查，当前版本不适合承载未保存的工作。这里的设置用于兼容性测试，保留文本启动。不要在未验证的设备上直接启用开机接管。
 
 ## 浏览器交互设计稿
 

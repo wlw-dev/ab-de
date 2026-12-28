@@ -176,6 +176,15 @@ fn application(catalog: &Catalog, key: &str) -> io::Result<()> {
     let Some(run) = p.resolve(key, &state) else {
         return Ok(());
     };
+    // 只对声明该动作的窗口提交关闭请求，不能退回到当前焦点。
+    if run["type"] == "app.action" && run["name"] == "window.close" {
+        if let Some(id) = w["id"].as_u64()
+            && focused()?["id"] == id
+        {
+            ipc(json!({"Action":{"CloseWindow":{"id":id}}}))?;
+        }
+        return Ok(());
+    }
     if run["type"] != "key" {
         return Ok(());
     }
@@ -337,6 +346,10 @@ mod tests {
         for key in ["A", "B", "MENU"] {
             assert!(shell.resolve(key, &json!({})).is_none())
         }
+        assert_eq!(
+            catalog.apps[1].resolve("B", &json!({})).unwrap()["name"],
+            "window.close"
+        );
         assert_eq!(h700(316), Some("MENU"));
         assert_eq!(h700(305), Some("A"));
         assert_eq!(h700(304), Some("B"));

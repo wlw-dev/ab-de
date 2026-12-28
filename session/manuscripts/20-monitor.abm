@@ -27,7 +27,7 @@ actions:
   input.b:
     label: 退出监视器
     when: {}
-    run: {type: key, key: q}
+    run: {type: app.action, name: window.close}
 bindings:
 - trigger: {kind: press, key: UP}
   action: input.up
