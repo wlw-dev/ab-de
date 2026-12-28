@@ -10,6 +10,8 @@ AB Desktop Environment 是面向 Linux 掌机的原生 Wayland 桌面。上游 [
 
 AB DE 只接收逻辑按键。Linux 64 位宿主可读取系统指定的 evdev 节点和键表，设备识别、面板、驱动及供电由系统维护。未提供手柄参数时仍能通过键盘或触摸操作启动器。
 
+进入空工作区或关闭最后一个窗口时，启动器自动打开。按 B 或 Esc 可收起，重复的工作区通知不会再次打开它。手柄按 Menu 可随时重新打开。切回已有窗口的工作区时，启动器收起，焦点交给 niri 保留的窗口。
+
 | 按键 | 实机行为 |
 |---|---|
 | Menu | 打开或收起启动器。打开时重新扫描应用目录 |
@@ -18,11 +20,24 @@ AB DE 只接收逻辑按键。Linux 64 位宿主可读取系统指定的 evdev �
 | RT | 全局预留。当前会话未接入录音和 Agent |
 | 方向键、A/B/X/Y、L3/R3 | 由当前应用的 Manuscript 决定。Start、Select 留空 |
 
-启动器的 [独立 Manuscript](session/launcher.abm) 定义上、下、A 打开、B 取消。进入终端后 A 和 B 均为空。系统监视器自行将 B 映射为 window.close，按已核对的窗口 ID 请求 niri 关闭。文件管理器定义 A 打开、B 返回上级目录。
+启动器的 [独立 Manuscript](session/launcher.abm) 定义上、下、A 打开、B 取消。进入 Bash 后 A 和 B 均为空。文件管理器定义 A 打开、B 返回上级目录。
+
+### 在同一个 foot 窗口操作 Bash、Vim 和 htop
+
+| 前台应用 | 默认逻辑按键 |
+|---|---|
+| Bash | 空输入行按 X 进入 Vim，Y 进入 htop。方向键保留命令行导航。已有输入时 X / Y 不提交也不清空它 |
+| Vim 普通模式 | 方向键对应 h、j、k、l，A 进入插入。LT + B 请求关闭未修改的当前窗口 |
+| Vim 插入模式 | B 回到普通模式。方向键不输入 hjkl。其他模式或状态未知时停用这些动作 |
+| htop | 方向键导航。B 在 Bash 内发送 F10，单独从启动器打开时按窗口 ID 关闭 |
+
+在 AB 的默认交互式 Bash 中也可用键盘运行 `vim` 和 `htop`。切换应用或焦点后，下一次按键和上下文查询自动使用新描述。无须网络或模型。默认 Bash 的会话脚本先加载个人 `~/.bashrc`，再为 Readline 绑定 F5 / F6，并在没有同名别名或函数时接入 vim。不会写入用户的 Shell 或 Vim 配置。现有 F5 / F6 绑定在这个会话内会被覆盖。直接运行未加载适配脚本的 Vim 时只识别身份，模式动作不可用。
+
+在带有本次 `NIRI_SOCKET` 的终端运行 `ab-de --context`，可以查看焦点应用的最小公开上下文。缺少匹配时返回 `null`。查询只读，不提供动作执行权限。应用目录和输入键表不会发给模型。
 
 ### 从 Manuscript 启动应用
 
-将可信的独立 [AB Manuscript](https://github.com/wlw-dev/ab-manuscript) 放入 `~/.local/share/ab/manuscripts/`，按 Menu 刷新。可以用 `AB_MANUSCRIPTS` 覆盖目录。只扫描顶层普通文件，按文件名排序。含 launch 的条目进入启动器，隐藏文件、软链接和纯能力描述不列入。重复 ID 停用。参见 [四个完整示例](session/manuscripts)。
+将可信的独立 [AB Manuscript](https://github.com/wlw-dev/ab-manuscript) 放入 `~/.local/share/ab/manuscripts/`，按 Menu 刷新。可以用 `AB_MANUSCRIPTS` 覆盖目录。只扫描顶层普通文件，按文件名排序。含 launch 的条目进入启动器，隐藏文件、软链接和纯能力描述不列入。重复 ID 停用。参见 [五个完整示例](session/manuscripts)。
 
 ```yaml
 ---
@@ -32,17 +47,17 @@ kind: tui
 match: [htop]
 launch: {title: 系统监视器, requires: [htop], argv: [htop]}
 actions:
-  quit: {label: 退出, when: {}, run: {type: app.action, name: window.close}}
+  quit: {label: 退出, when: {}, run: {type: app.action, name: htop.quit}}
 bindings:
   - {trigger: {kind: press, key: B}, action: quit}
 ---
 ```
 
-只加入自己审核过的文件。启动参数由当前用户执行。此版本不会自动安装软件，缺少命令会在菜单提示。TUI 和 CLI 通过 foot 分别启动，GUI 直接启动。只支持有限的按键转发，未校验的模式条件不会生效。会话按启动窗口身份匹配，尚不能识别任意 Bash 子进程、远端进程或确认按键交付。当前不提供录音、指针模式、自动生成 Manuscript 或开机接管。
+只加入自己审核过的文件。启动参数由当前用户执行。此版本不会自动安装软件，缺少命令会在菜单提示。TUI 和 CLI 通过 foot 分别启动，GUI 直接启动。只支持有限的按键转发，未校验的模式条件不会生效。本地终端按前台程序匹配，不能识别 SSH 内的远端进程或确认所有按键已被应用消费。当前不提供录音、指针模式、自动生成 Manuscript 或开机接管。
 
 ### 构建与运行
 
-在同级目录检出 ab-core。需要 Rust 2024 工具链，目标机需有 niri、foot、wtype、Python 3、PyGObject、GTK 3 与 GtkLayerShell 0.1 的 GI 绑定，以及游戏手柄读取权限。示例依赖 bash、htop、thunar 和 mousepad。
+在同级目录检出 ab-core。需要 Rust 2024 工具链，目标机需有 niri、foot、wtype、Python 3、PyGObject、GTK 3 与 GtkLayerShell 0.1 的 GI 绑定，以及游戏手柄读取权限。示例依赖 Bash、htop、支持 +channel 与 Unix 套接字的 Vim、Thunar 和 Mousepad。
 
 ```sh
 git clone https://github.com/wlw-dev/ab-core.git
@@ -52,17 +67,20 @@ cargo test --locked
 cargo build --locked --release
 python3 tests/launcher.py target/release/ab-de
 python3 tests/evdev.py target/release/ab-de
+python3 tests/workspaces.py target/release/ab-de
 base="$HOME/.local/share/ab-de"
 apps="$HOME/.local/share/ab/manuscripts"
 mkdir -p "$base/bin" "$apps"
 install -m755 target/release/ab-de "$base/bin/"
 install -m755 session/start "$base/"
-install -m644 session/config.kdl session/launcher.py session/launcher.abm "$base/"
+install -m644 session/config.kdl session/launcher.py session/launcher.abm session/bash.rc session/vim.vim "$base/"
 cp -n session/manuscripts/*.abm "$apps/"
 niri validate -c "$base/config.kdl"
 ```
 
-在本地活动文本终端运行 `~/.local/share/ab-de/start`。启动时自动打开应用列表。外接键盘可按 Mod+Shift+E 退出会话。退出会关闭当前会话的窗口，请先保存工作。默认启动目标不变。若自行编译 niri，可以把二进制放到 `$base/bin/`。掌机测试使用官方 v26.04 源码和锁定依赖，在 Debian 13 ARM64 构建容器运行 `cargo build --release --locked --no-default-features --bin niri`。
+升级旧安装时，先备份应用目录，合并默认的 `10-terminal.abm`、`20-monitor.abm` 和新增的 `50-vim.abm`。`cp -n` 会保留现有文件。旧的 window.close 只能关独立窗口，不能用于退出 Bash 内的 htop。更新二进制与适配脚本后重新启动会话并打开新终端，旧终端不会补注册。
+
+在本地活动文本终端运行 `~/.local/share/ab-de/start`。启动时若工作区已有窗口，直接保留当前工作。外接键盘可按 Mod+Shift+E 退出会话。退出会关闭当前会话的窗口，请先保存工作。默认启动目标不变。若自行编译 niri，可以把二进制放到 `$base/bin/`。掌机测试使用官方 v26.04 源码和锁定依赖，在 Debian 13 ARM64 构建容器运行 `cargo build --release --locked --no-default-features --bin niri`。
 
 ### 系统接入
 

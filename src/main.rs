@@ -1,5 +1,7 @@
-//! Linux 掌机宿主。输入事件阻塞读取，不轮询焦点。应用清单只在打开 Menu 时更新。
+//! Linux 掌机宿主。输入事件阻塞读取，不轮询焦点。首次加载和打开启动器时刷新应用目录。
 mod input;
+mod terminal;
+mod workspace;
 use ab_core::{Catalog, Manuscript, Route, route};
 use serde_json::{Value, json};
 use std::{
@@ -14,6 +16,9 @@ use std::{
 };
 
 enum Event {
+    Connection(UnixStream),
+    Exited(u32),
+    Workspace(Option<workspace::Focus>),
     Key(String, bool),
     Choice(u64, Option<usize>),
     Stop,
@@ -52,7 +57,11 @@ fn missing(app: &Manuscript) -> Vec<String> {
     req
 }
 
-fn launch(app: &Manuscript) -> io::Result<()> {
+fn launch(
+    app: &Manuscript,
+    terminals: &mut terminal::Terminals,
+    tx: Sender<Event>,
+) -> io::Result<()> {
     let l = app.launch.as_ref().unwrap();
     if !missing(app).is_empty() {
         return Err(io::Error::other("缺少依赖"));
@@ -68,6 +77,13 @@ fn launch(app: &Manuscript) -> io::Result<()> {
             cmd.push("--hold".into())
         }
         cmd.push("--".into());
+        cmd.push(
+            env::current_exe()?
+                .into_os_string()
+                .into_string()
+                .map_err(|_| io::Error::other("宿主路径不是 UTF-8"))?,
+        );
+        cmd.push("--terminal".into());
     }
     cmd.extend(l.argv.clone());
     // 让轻量宿主直接启动子进程，避免合成器为每次启动执行双重 fork。
@@ -80,8 +96,13 @@ fn launch(app: &Manuscript) -> io::Result<()> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .spawn()?;
+    let pid = child.id();
+    if app.kind != "gui" {
+        terminals.track(pid, &app.id);
+    }
     thread::spawn(move || {
         let _ = child.wait();
+        let _ = tx.send(Event::Exited(pid));
     });
     Ok(())
 }
@@ -90,49 +111,92 @@ fn focused() -> io::Result<Value> {
     Ok(ipc(json!("FocusedWindow"))?["FocusedWindow"].take())
 }
 
-fn application(catalog: &Catalog, key: &str) -> io::Result<()> {
+/// 同一解析入口服务动作与按需上下文。普通按键不构造说明文本。
+fn application(
+    catalog: &Catalog,
+    terminals: &mut terminal::Terminals,
+    key: Option<&str>,
+) -> io::Result<Value> {
     let w = focused()?;
-    let Some(id) = w["app_id"].as_str() else {
-        return Ok(());
+    let (Some(id), Some(app_id)) = (w["id"].as_u64(), w["app_id"].as_str()) else {
+        return Ok(Value::Null);
     };
-    let mut apps = catalog.apps.iter().filter(|p| {
-        if p.kind == "gui" {
-            p.matches.iter().any(|m| m == id)
-        } else {
-            id.strip_prefix("ab.") == Some(&p.id)
-        }
-    });
-    let Some(p) = apps.next() else { return Ok(()) };
-    if apps.next().is_some() {
-        return Ok(());
+    let target = terminals.target(&w);
+    let app = if let Some(t) = &target {
+        catalog.terminal(&t.executable)
+    } else if terminals.owns(&w) {
+        None
+    } else {
+        let mut gui = catalog
+            .apps
+            .iter()
+            .filter(|p| p.kind == "gui" && p.matches.iter().any(|m| m == app_id));
+        gui.next().filter(|_| gui.next().is_none())
+    };
+    let Some(app) = app else {
+        return Ok(Value::Null);
+    };
+    let state = target
+        .as_ref()
+        .map(|t| terminals.state(t))
+        .unwrap_or_else(|| json!({}));
+    let run = key.and_then(|key| app.resolve(key, &state));
+    if key.is_some() && run.is_none() {
+        return Ok(Value::Null);
     }
-    // 焦点只能确认窗口身份。未接入应用状态时，不能猜测模式。
-    let state = json!({});
-    let Some(run) = p.resolve(key, &state) else {
-        return Ok(());
+    let now = focused()?;
+    if now["id"] != id
+        || now["app_id"] != app_id
+        || now["pid"] != w["pid"]
+        || terminals.target(&now) != target
+    {
+        return Ok(Value::Null);
+    }
+    let Some(run) = run else {
+        return Ok(app.context(&state));
     };
-    // 只对声明该动作的窗口提交关闭请求，不能退回到当前焦点。
-    if run["type"] == "app.action" && run["name"] == "window.close" {
-        if let Some(id) = w["id"].as_u64()
-            && focused()?["id"] == id
+    let action = run["name"].as_str().unwrap_or("");
+    let k = run["key"].as_str().unwrap_or("");
+    let kind = run["type"].as_str().unwrap_or("");
+    if let Some(t) = &target
+        && t.is_vim()
+    {
+        // 即使本地配置出错，也不把普通字母发到当前键盘焦点。
+        match (kind, action, k, state["mode"].as_str()) {
+            ("key", _, "h" | "j" | "k" | "l" | "i", Some("normal"))
+            | ("key", _, "Escape", Some("insert")) => terminals.vim(t, k)?,
+            ("app.action", "vim.quit", _, Some("normal")) => terminals.vim(t, "quit")?,
+            _ => {}
+        }
+        return Ok(Value::Null);
+    }
+    let key = match (kind, action, k) {
+        ("app.action", "window.close", _)
+            if target.as_ref().is_none_or(|t| t.standalone(&app.id, &now)) =>
         {
             ipc(json!({"Action":{"CloseWindow":{"id":id}}}))?;
+            return Ok(Value::Null);
         }
-        return Ok(());
-    }
-    if run["type"] != "key" {
-        return Ok(());
-    }
-    if let Some(k @ ("Up" | "Down" | "Left" | "Right" | "Return" | "Escape" | "BackSpace" | "q")) =
-        run["key"].as_str()
-        && focused()?["id"] == w["id"]
-    {
-        let status = Command::new("wtype").args(["-k", k]).status()?;
-        if !status.success() {
-            return Err(io::Error::other("Wayland 按键交付失败"));
+        ("app.action", "bash.editor", _) if state["readline"] == true => "F5",
+        ("app.action", "bash.monitor", _) if state["readline"] == true => "F6",
+        // 从菜单单独启动时按窗口 ID 关闭。Bash 子任务只能请求 htop 自身退出。
+        ("app.action", "htop.quit", _)
+            if target.as_ref().is_some_and(|t| t.executable == "htop") =>
+        {
+            if target.as_ref().is_some_and(|t| t.standalone(&app.id, &now)) {
+                ipc(json!({"Action":{"CloseWindow":{"id":id}}}))?;
+                return Ok(Value::Null);
+            }
+            "F10"
         }
+        ("key", _, "Up" | "Down" | "Left" | "Right" | "Return" | "Escape" | "BackSpace" | "q") => k,
+        _ => return Ok(Value::Null),
+    };
+    let status = Command::new("wtype").args(["-k", key]).status()?;
+    if !status.success() {
+        return Err(io::Error::other("Wayland 按键交付失败"));
     }
-    Ok(())
+    Ok(Value::Null)
 }
 
 fn menu(home: &Path, catalog: &Catalog, epoch: u64, tx: Sender<Event>) -> io::Result<ChildStdin> {
@@ -168,38 +232,86 @@ fn menu(home: &Path, catalog: &Catalog, epoch: u64, tx: Sender<Event>) -> io::Re
     Ok(stdin)
 }
 
+fn load_catalog(dir: &Path) -> Catalog {
+    let catalog = Catalog::scan(dir).unwrap_or_else(|e| {
+        eprintln!("无法读取应用目录 {} {e}", dir.display());
+        Catalog::default()
+    });
+    for (p, e) in &catalog.skipped {
+        eprintln!("跳过 {} {e}", p.display());
+    }
+    catalog
+}
+
 fn main() -> io::Result<()> {
+    match env::args_os()
+        .nth(1)
+        .and_then(|s| s.into_string().ok())
+        .as_deref()
+    {
+        Some("--terminal") => return terminal::exec(),
+        Some("--context") => return terminal::context(),
+        _ => {}
+    }
     let home = PathBuf::from(env::var_os("AB_DE_HOME").expect("AB_DE_HOME"));
     let dir = PathBuf::from(env::var_os("AB_MANUSCRIPTS").expect("AB_MANUSCRIPTS"));
     let launcher = Manuscript::read(&home.join("launcher.abm")).map_err(io::Error::other)?;
     let source = input::Source::open()?;
     let (tx, rx) = mpsc::channel();
     // 会话关闭时结束输入线程，防止下次登录后出现两个读手柄的进程。
-    let mut session = UnixStream::connect(
+    let session = UnixStream::connect(
         env::var_os("NIRI_SOCKET").ok_or_else(|| io::Error::other("缺少 NIRI_SOCKET"))?,
     )?;
-    writeln!(session, "{}", json!("EventStream"))?;
-    let end = tx.clone();
-    thread::spawn(move || {
-        let _ = io::copy(&mut session, &mut io::sink());
-        let _ = end.send(Event::Stop);
-    });
-    tx.send(Event::Key("MENU".into(), true)).unwrap();
+    let mut terminals = terminal::Terminals::listen(tx.clone())?;
+    workspace::subscribe(session, tx.clone())?;
     if let Some(source) = source {
         input::listen(source, tx.clone());
     }
     let mut catalog = Catalog::default();
+    let mut initial = true;
     let mut popup: Option<ChildStdin> = None;
     let mut epoch = 0;
     let mut layer = false;
     for event in rx {
         let (key, down) = match event {
             Event::Stop => break,
+            Event::Exited(pid) => {
+                terminals.remove(pid);
+                continue;
+            }
+            Event::Connection(stream) => {
+                match terminals.receive(stream) {
+                    Ok(Some(mut client)) => {
+                        let value = if popup.is_some() {
+                            launcher.context(&json!({}))
+                        } else {
+                            application(&catalog, &mut terminals, None).unwrap_or(Value::Null)
+                        };
+                        let _ = writeln!(client, "{value}");
+                    }
+                    Ok(None) => {}
+                    Err(e) => eprintln!("终端连接失败 {e}"),
+                }
+                continue;
+            }
+            Event::Workspace(focus) => {
+                // 跨工作区的旧选择失效。最后一个窗口关闭时仅打开一次，允许用户主动收起。
+                popup.take();
+                let show = focus.is_some_and(|ws| ws.empty);
+                if initial && !show {
+                    catalog = load_catalog(&dir);
+                }
+                initial = false;
+                if !show {
+                    continue;
+                }
+                ("MENU".into(), true)
+            }
             Event::Choice(n, item) => {
                 if n == epoch
                     && popup.take().is_some()
                     && let Some(app) = item.and_then(|i| catalog.apps.get(i))
-                    && let Err(e) = launch(app)
+                    && let Err(e) = launch(app, &mut terminals, tx.clone())
                 {
                     eprintln!("{e}")
                 }
@@ -220,10 +332,7 @@ fn main() -> io::Result<()> {
                     if popup.is_some() {
                         popup.take();
                     } else {
-                        catalog = Catalog::scan(&dir)?;
-                        for (p, e) in &catalog.skipped {
-                            eprintln!("跳过 {} {e}", p.display())
-                        }
+                        catalog = load_catalog(&dir);
                         epoch += 1;
                         popup = Some(menu(&home, &catalog, epoch, tx.clone())?);
                     }
@@ -247,7 +356,7 @@ fn main() -> io::Result<()> {
                             writeln!(pipe, "{action}")?
                         }
                     } else {
-                        application(&catalog, &binding)?
+                        application(&catalog, &mut terminals, Some(&binding))?;
                     }
                 }
                 _ => {}
@@ -268,14 +377,14 @@ mod tests {
     fn directory_and_buttons() {
         let catalog = Catalog::scan(Path::new("session/manuscripts")).unwrap();
         assert!(catalog.skipped.is_empty());
-        assert_eq!(catalog.apps.len(), 4);
+        assert_eq!(catalog.apps.len(), 5);
         let shell = &catalog.apps[0];
         for key in ["A", "B", "MENU"] {
             assert!(shell.resolve(key, &json!({})).is_none())
         }
         assert_eq!(
             catalog.apps[1].resolve("B", &json!({})).unwrap()["name"],
-            "window.close"
+            "htop.quit"
         );
         let launcher = Manuscript::read(Path::new("session/launcher.abm")).unwrap();
         assert_eq!(launcher.resolve("A", &json!({})).unwrap()["name"], "open");

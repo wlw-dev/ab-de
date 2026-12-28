@@ -1,0 +1,19 @@
+# 仅在 AB 启动的交互式 Bash 生效。保留个人配置和已有的 vim 包装。
+if [[ -r ~/.bashrc ]]; then source ~/.bashrc; fi
+
+__ab_vim() {
+    command vim --cmd 'execute "source " . fnameescape($AB_DE_HOME . "/vim.vim")' "$@"
+}
+if ! declare -F vim >/dev/null && ! alias vim &>/dev/null; then
+    function vim { __ab_vim "$@"; }
+fi
+
+# 让 Readline 自己检查实际输入行。禁止拼接、清空或自动提交用户已有的输入。
+__ab_editor() {
+    [[ -z $READLINE_LINE ]] && __ab_vim
+}
+__ab_monitor() {
+    [[ -z $READLINE_LINE ]] && command htop
+}
+bind -x '"\e[15~":__ab_editor'
+bind -x '"\e[17~":__ab_monitor'

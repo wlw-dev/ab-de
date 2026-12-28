@@ -27,7 +27,7 @@ actions:
   input.b:
     label: 退出监视器
     when: {}
-    run: {type: app.action, name: window.close}
+    run: {type: app.action, name: htop.quit}
 bindings:
 - trigger: {kind: press, key: UP}
   action: input.up
@@ -40,3 +40,4 @@ bindings:
 - trigger: {kind: press, key: B}
   action: input.b
 ---
+htop 进程监视器。退出后重新识别当前应用。

@@ -54,6 +54,7 @@ sys.stdin.read()
                     with sock.accept()[0] as events:
                         events.settimeout(4)
                         assert json.loads(events.recv(128)) == "EventStream"
+                        events.sendall(b'{"Ok":"Handled"}\n{"WorkspacesChanged":{"workspaces":[{"id":1,"is_focused":true,"active_window_id":null}]}}\n')
                         wait_for(home / "ready")
                         # 会话开始后不再依赖磁盘键表。释放与长按重复不得重复切窗。
                         table.unlink()

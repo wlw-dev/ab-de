@@ -24,7 +24,17 @@ actions:
     label: 向右
     when: {}
     run: {type: key, key: Right}
+  editor:
+    label: 空输入行打开 Vim
+    when: {readline: true}
+    run: {type: app.action, name: bash.editor}
+  monitor:
+    label: 空输入行打开 htop
+    when: {readline: true}
+    run: {type: app.action, name: bash.monitor}
 bindings:
+- {trigger: {kind: press, key: X}, action: editor}
+- {trigger: {kind: press, key: Y}, action: monitor}
 - trigger: {kind: press, key: UP}
   action: input.up
 - trigger: {kind: press, key: DOWN}
@@ -34,3 +44,4 @@ bindings:
 - trigger: {kind: press, key: RIGHT}
   action: input.right
 ---
+当前是 Bash。不要猜测提示符状态或覆盖已有命令。

@@ -1,0 +1,24 @@
+---
+version: 1
+id: vim
+kind: tui
+match: [vim, vim.basic]
+launch: {title: Vim, argv: [vim], requires: [vim]}
+actions:
+  left: {label: 左移, when: {mode: normal}, run: {type: key, key: h}}
+  down: {label: 下移, when: {mode: normal}, run: {type: key, key: j}}
+  up: {label: 上移, when: {mode: normal}, run: {type: key, key: k}}
+  right: {label: 右移, when: {mode: normal}, run: {type: key, key: l}}
+  insert: {agent: true, label: 进入插入模式, when: {mode: normal}, run: {type: key, key: i}}
+  normal: {agent: true, label: 返回普通模式, when: {mode: insert}, run: {type: key, key: Escape}}
+  quit: {label: 关闭未修改的窗口, when: {mode: normal}, run: {type: app.action, name: vim.quit}}
+bindings:
+  - {trigger: {kind: press, key: LEFT}, action: left}
+  - {trigger: {kind: press, key: DOWN}, action: down}
+  - {trigger: {kind: press, key: UP}, action: up}
+  - {trigger: {kind: press, key: RIGHT}, action: right}
+  - {trigger: {kind: press, key: A}, action: insert}
+  - {trigger: {kind: press, key: B}, action: normal}
+  - {trigger: {kind: press, key: B, layer: fn}, action: quit}
+---
+Vim 编辑器。先确认编辑模式，保护未保存的文字。

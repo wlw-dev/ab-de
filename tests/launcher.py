@@ -61,6 +61,7 @@ bindings: []
                 with sock.accept()[0] as events:
                     events.settimeout(4)
                     assert json.loads(events.recv(128)) == "EventStream"
+                    events.sendall(b'{"Ok":"Handled"}\n{"WorkspacesChanged":{"workspaces":[{"id":1,"is_focused":true,"active_window_id":null}]}}\n')
                     for _ in range(100):
                         if (folder / "result").exists() and (
                             folder / "result"
