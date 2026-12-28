@@ -1,0 +1,32 @@
+---
+version: 1
+id: launcher
+kind: gui
+match: [ab-launcher]
+actions:
+  input.up:
+    label: 上一个
+    when: {}
+    run: {type: app.action, name: prev}
+  input.down:
+    label: 下一个
+    when: {}
+    run: {type: app.action, name: next}
+  input.a:
+    label: 打开
+    when: {}
+    run: {type: app.action, name: open}
+  input.b:
+    label: 取消
+    when: {}
+    run: {type: app.action, name: cancel}
+bindings:
+- trigger: {kind: press, key: UP}
+  action: input.up
+- trigger: {kind: press, key: DOWN}
+  action: input.down
+- trigger: {kind: press, key: A}
+  action: input.a
+- trigger: {kind: press, key: B}
+  action: input.b
+---

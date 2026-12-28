@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>AB WM · 交互设计与架构提案</title>
+  <title>AB DE · 应用与全局助手</title>
   <style>
     * {
       box-sizing: border-box;
@@ -599,18 +599,18 @@
   <main>
     <section class="ink">
       <header>
-        <span>AB / WM</span>
+        <span>AB / DE</span>
         <span>产品设计评审稿　·　01</span>
       </header>
       <div class="body cover">
         <div>
           <div class="label">WAYLAND　/　NIRI　　+　　AB</div>
-          <h1>AB WM</h1>
+          <h1>AB DE</h1>
           <h2>从一张图，到一份新稿</h2>
           <p>
             选一张图，交给全局助手排版。你接手改标题，它再按新标题导出。每个结果都留在你能继续操作的应用里。
           </p>
-          <small>设计提案　0.2　　/　　RG CUBE XX　→　LINUX</small>
+          <small>设计提案　0.4　　/　　RG CUBE XX　→　LINUX</small>
         </div>
         <div class="screen">
           <div class="term">
@@ -630,7 +630,7 @@
     </section>
     <section>
       <header>
-        <span>AB / WM</span>
+        <span>AB / DE</span>
         <span>01　　DESIGN PRINCIPLES</span>
       </header>
       <div class="body">
@@ -654,7 +654,8 @@
               <div>
                 <h3>高频动作交给肌肉记忆</h3>
                 <p>
-                  一按切列，两肩一起按才进入圆盘。全局动作保持一致，应用快捷键跟随焦点。功能能直接到达，就少开一层菜单。
+                  Menu 启动应用。LB / RB 切换，LT 切层。RT 唤起助手，LT + RT 直接听写。方向键和 ABXY 由当前应用与个人
+                  Manuscript 决定。
                 </p>
               </div>
             </div>
@@ -771,7 +772,7 @@
     </style>
     <section>
       <header>
-        <span>AB / WM</span>
+        <span>AB / DE</span>
         <span>02　　INTERACTION STUDY</span>
       </header>
       <div class="body">
@@ -787,7 +788,7 @@
               <h3>试试把这张图做成新稿</h3>
               <p>
                 按 R 交给助手排版，按 A 改标题，再按 R 导出。B
-                撤销本次导出。演示使用预设意图，无录音、模型调用或文件写入。
+                撤销本次导出。<a href="layers.html">试用 LT 与触屏轮盘 ↗</a>
               </p>
               <div class="keys">
                 <button data-key="left">LB　上一列</button>
@@ -796,7 +797,7 @@
                 <button data-key="up">↑　上一项</button>
                 <button data-key="accept">A　确认</button>
                 <button data-key="down">↓　下一项</button>
-                <button data-key="wheel">双肩　圆盘</button>
+                <button data-key="help">按键表</button>
                 <button data-key="back">B　返回</button>
                 <button data-key="talk">RT　助手</button>
               </div>
@@ -820,7 +821,7 @@
             </div>
             <div class="block">
               <h3>方向焦点与应用动作</h3>
-              <p>← → 切列，↑ ↓ 选项，Enter 确认，Esc 返回。O 全览，W 圆盘，L 体验空工作区。</p>
+              <p>← → 切列，↑ ↓ 选项，Enter 确认，Esc 返回。W 查看按键表，O 全览，L 切工作区。</p>
             </div>
           </div>
         </div>
@@ -832,53 +833,52 @@
     </section>
     <section>
       <header>
-        <span>AB / WM</span>
+        <span>AB / DE</span>
         <span>03　　INPUT &amp; FOCUS</span>
       </header>
       <div class="body">
-        <h2>每次输入只做一件事</h2>
+        <h2>按住 LT，同一组按钮换一层</h2>
         <p class="kicker">
-          先判断当前谁在接收输入。打开圆盘时，方向键只移动菜单焦点。菜单取消后，原应用收不到这次松键。
+          foot 承载 TUI。宿主跟踪终端里的前台程序。即使窗口没有变化，Bash 启动 top
+          后，应用说明和按键也随之更新。
         </p>
         <div class="flow">
-          <b>手柄 / 键盘</b>
+          <b>手柄 / 触屏</b>
           <i>→</i>
-          <b>识别组合与松键</b>
+          <b>识别输入层</b>
           <i>→</i>
-          <b>当前浮层优先</b>
+          <b>当前 Manuscript</b>
           <i>→</i>
-          <b>桌面全局动作</b>
+          <b>匹配应用状态</b>
           <i>→</i>
-          <b>应用动作</b>
+          <b>执行动作</b>
         </div>
         <div class="three">
           <div>
             <div class="mini">
               <div>
-                <div class="label">在右侧新建　＋</div>
-                <div class="opt sel">文件管理器</div>
-                <div class="opt">图像查看器</div>
-                <div class="opt">终端</div>
+                <div class="label">LB　/　RB</div>
+                <div class="opt">‹　文件管理器</div>
+                <div class="opt sel">　　foot · Bash</div>
+                <div class="opt">　　查看器　›</div>
               </div>
             </div>
-            <h3>肩键　·　切列 / 新建</h3>
+            <h3>肩键　·　左右切换</h3>
             <p class="small">
-              单肩松开切一列，到边停住。已在边界时同向双击才开启动器。按 B 退出，焦点和窗口数量不变。
+              LB 上一列，RB 下一列，到边停住。切换不等待双击判断。输入模式变化不改变肩键职责。
             </p>
           </div>
           <div>
             <div class="mini">
-              <div class="ball">
-                <span class="sel">放大</span>
-                <span>适应</span>
-                <span>缩小</span>
-                <span>原寸</span>
-                <strong>查看</strong>
+              <div>
+                <div class="label">Vim　/　普通模式</div>
+                <div class="opt sel">A　运行 Python 文件</div>
+                <div class="opt">LT + A　保存当前文件</div>
               </div>
             </div>
-            <h3>双肩　·　调出圆盘</h3>
+            <h3>左扳机　·　第二层</h3>
             <p class="small">
-              双肩同时按下就取消单键动作。摇杆指向动作，回中松开取消。松开只执行一次。危险动作额外确认。
+              按住 LT 显示轮盘。可直接按第二层的键，或用摇杆选方向，松开 LT 执行。回中松开取消。
             </p>
           </div>
           <div>
@@ -891,24 +891,22 @@
             </div>
             <h3>右扳机　·　按住说话</h3>
             <p class="small">
-              右扳机和键盘入口调用同一个助手。结合当前选择理解指代，动作落在目标应用。涉及覆盖、外发或不可撤销时先确认。
+              单按 RT，由助手理解目标。先按住 LT 再按 RT，直接听写，不执行指令。松开顺序不会改变已选路径。
             </p>
           </div>
         </div>
         <div class="note">
-          <b>全览与退出</b>
-          　掌机先用 Select 打开全览，Start
-          打开系统菜单。关闭应用通过菜单明确选择，交给应用处理未保存内容。游戏或模拟器可切换手柄直通，预留退出组合并验证没有双重输入。
+          <b>触屏</b>　点开轮盘再点选，或按住滑选。Menu 打开 Manuscript 启动器。Start 和 Select 留空。<a class="web" href="layers.html">试用第二层与触屏轮盘 ↗</a>
         </div>
       </div>
       <footer>
         <span>04　/　交互流程图</span>
-        <span>初始双击窗口 350 ms　·　可调整</span>
+        <span>Menu　/　LB　/　RB　/　LT　/　RT</span>
       </footer>
     </section>
     <section class="ink">
       <header>
-        <span>AB / WM</span>
+        <span>AB / DE</span>
         <span>04　　SYSTEM BOUNDARIES</span>
       </header>
       <div class="body">
@@ -938,11 +936,11 @@
           <div class="wire">↑　动作请求　　│　　↓　事件流与状态　　│　　↕　原生浮层</div>
           <div>
             <b>AB 输入</b>
-            <p>设备映射、热插拔、组合仲裁、应用配置</p>
+            <p>设备映射、热插拔、前台程序识别</p>
           </div>
           <div>
             <b>AB 交互</b>
-            <p>启动器、圆盘、方向焦点、应用内反馈</p>
+            <p>启动器、动作提示、方向焦点、应用内反馈</p>
           </div>
           <div>
             <b>全局助手</b>
@@ -966,7 +964,7 @@
     </section>
     <section>
       <header>
-        <span>AB / WM</span>
+        <span>AB / DE</span>
         <span>05　　SCOPE &amp; VALIDATION</span>
       </header>
       <div class="body">
@@ -995,8 +993,8 @@
             </tr>
             <tr>
               <td>02　手柄闭环</td>
-              <td>切列、全览、启动器、圆盘、应用映射。仅靠方向键和明确动作完成导航。</td>
-              <td>连续 30 次组合键无误切。失焦、拔出、取消无残留动作。不可用动作说明原因。</td>
+              <td>切列、启动器、动作提示、个人映射。方向键随应用模式变化。</td>
+              <td>切换 30 次无误触。失焦或设备拔出后不残留动作。检查模式未知时的行为。</td>
             </tr>
             <tr>
               <td>03　全局助手</td>
@@ -1024,7 +1022,7 @@
     </section>
     <section>
       <header>
-        <span>AB / WM</span>
+        <span>AB / DE</span>
         <span>06　　DESIGN REVIEW</span>
       </header>
       <div class="body">
@@ -1044,7 +1042,7 @@
             <div class="label">B　/　输入</div>
             <h3>完全取消指针模式</h3>
             <p>
-              手柄和键盘沿可见焦点移动。圆盘列出当前可做的动作。遇到只有拖拽或坐标点击的功能，寻求应用接口，暂不可用时清楚说明。
+              触屏可以直接操作内容。手柄和键盘沿可见焦点移动，按住 LT 展开轮盘。没有语义入口时明确提示限制。
             </p>
           </div>
           <div class="block">
@@ -1080,12 +1078,12 @@
       </div>
       <footer>
         <span>07　/　产品决策与资料</span>
-        <span>AB WM　/　0.2</span>
+        <span>AB DE　/　0.4</span>
       </footer>
     </section>
     <section>
       <header>
-        <span>AB / WM</span>
+        <span>AB / DE</span>
         <span>07　　HARDWARE BASELINE</span>
       </header>
       <div class="body">
@@ -1159,15 +1157,15 @@
     // 仅模拟界面与动作。窗口身份和草稿版本独立于列的位置。
     const apps = ["文件管理器", "图像查看器", "终端", "编辑器"];
     const actions = [
-      ["打开", "属性", "刷新", "返回"],
-      ["放大", "适应", "缩小", "原寸"],
-      ["补全", "向右", "取消", "向左"],
-      ["改标题", "导出副本", "查看来源", "返回"],
+      ["↑ ↓　选择文件", "A　打开源图"],
+      ["A　切换图像缩放"],
+      ["A　查看进程 · top", "↑　上一条历史"],
+      ["A　手改标题", "RT　请求导出"],
     ];
     const display = document.getElementById("display"),
       feedback = document.getElementById("feedback");
     const win = (app) => ({ app, zoom: 1, file: 1 });
-    const workspace = () => ({ wins: [], at: 0, mode: "open", pick: 0, edge: "", stamp: 0, side: 1 });
+    const workspace = () => ({ wins: [], at: 0, mode: "open", pick: 0 });
     let spaces, active, s, draft, output;
     function reset() {
       spaces = [workspace(), workspace()];
@@ -1205,8 +1203,15 @@
         );
       if (w.app === 1)
         return '<div class="art" style="transform:scale(' + w.zoom + ')">' + art + "</div>";
-      if (w.app === 2)
-        return '<em>~/图片</em><br>❯ du -h 山脊.svg<br>8.0K　山脊.svg<br><br>❯ <span class="cursor"></span>';
+      if (w.app === 2) {
+        if (w.top)
+          return "<em>top · 模拟进程</em><br><br>PID　  CPU　  COMMAND<br>832　  2.0　  niri<br>866　  0.4　  foot<br><br>B　退出 top";
+        return (
+          "<em>~/图片</em><br>❯ du -h 山脊.svg<br>8.0K　山脊.svg<br><br>❯ " +
+          (w.history ? "du -h 山脊.svg" : "") +
+          '<span class="cursor"></span><br><br><em>W　查看当前动作</em>'
+        );
+      }
       return draft
         ? '<div class="row"><strong style="font-size:21px">' +
             draft.title +
@@ -1223,7 +1228,7 @@
       let html = "",
         popup = "";
       if (w) {
-        const label = ["~/图片", "山脊.svg", "local", "封面草稿"][k];
+        const label = ["~/图片", "山脊.svg", w.top ? "foot · top" : "foot · Bash", "封面草稿"][k];
         html =
           '<div class="term"><div class="row"><span>' +
           (s.at + 1) +
@@ -1241,22 +1246,33 @@
           (s.at < s.wins.length - 1 ? apps[s.wins[s.at + 1].app] + " ›" : "右边界") +
           "</div></div>";
       }
-      if (s.mode === "wheel")
+      if (s.mode === "help") {
+        const list =
+          k === 2
+            ? w.top
+              ? ["B　返回 Bash"]
+              : w.history
+                ? ["B　清空当前行"]
+                : actions[k]
+            : k === 3 && !draft
+              ? ["RT　用源图排版"]
+              : k === 0
+                ? [
+                    actions[0][0],
+                    ...(w.file === 1 ? [actions[0][1]] : []),
+                    ...(output ? ["B　撤销导出"] : []),
+                  ]
+                : actions[k];
         popup =
-          '<div class="label">圆盘　/　' +
-          apps[k] +
-          '</div><div class="ball">' +
-          actions[k]
-            .map((n, i) => '<span class="' + (i === s.pick ? "sel" : "") + '">' + n + "</span>")
-            .join("") +
-          "<strong>选择</strong></div>↑ ↓ 选择　 A 确认　 B 取消";
+          '<div class="label">当前动作　/　' +
+          (k === 2 ? (w.top ? "top" : "Bash") : apps[k]) +
+          "</div>" +
+          list.map((label) => '<div class="opt">' + label + "</div>").join("") +
+          "<br>W 或 B 返回";
+      }
       if (s.mode === "open" || s.mode === "overview") {
         const menu = s.mode === "open" ? apps : s.wins.map((v, i) => i + 1 + "　" + apps[v.app]);
-        const heading = !w
-          ? "空工作区　/　启动应用"
-          : s.mode === "overview"
-            ? "窗口全览"
-            : "在" + (s.side > 0 ? "右" : "左") + "侧新建";
+        const heading = w ? "窗口全览" : "空工作区　/　启动应用";
         popup =
           '<div class="label">' +
           heading +
@@ -1303,7 +1319,6 @@
         return draw("已复位，当前在图像查看器。");
       }
       if (key === "empty") {
-        s.edge = "";
         if (s.wins.length) s.mode = "";
         active = 1 - active;
         s = spaces[active];
@@ -1312,13 +1327,16 @@
         );
       }
       const w = s.wins[s.at],
-        k = w?.app,
-        now = performance.now();
+        k = w?.app;
       if (key === "back") {
-        s.edge = "";
         if (s.mode) {
           if (w) s.mode = "";
           return draw(w ? "已取消，原窗口保持不变。" : "没有窗口，请选应用或按 L 返回。");
+        }
+        if (k === 2 && (w.top || w.history)) {
+          w.top = false;
+          w.history = false;
+          return draw("已回到空 Bash 提示符。");
         }
         if (k === 0 && output) {
           const old = output;
@@ -1333,30 +1351,39 @@
         return draw("当前没有待取消的动作。");
       }
       if (key === "left" || key === "right") {
-        if (s.mode) return draw("浮层接收输入，先按 B 返回。");
+        if (!w) return draw("请先启动应用。");
+        s.mode = "";
         const d = key === "left" ? -1 : 1;
-        if (s.wins[s.at + d]) {
-          s.at += d;
-          s.edge = "";
-          return draw("已切到" + apps[s.wins[s.at].app] + "。");
-        }
-        if (s.edge === key && now - s.stamp <= 350) {
-          s.mode = "open";
-          s.pick = 0;
-          s.side = d;
-          s.edge = "";
-          return draw("在边界新建，按 B 可取消。");
-        }
-        s.edge = key;
-        s.stamp = now;
-        return draw("已到边界，双击同侧肩键打开启动器。");
+        if (!s.wins[s.at + d]) return draw("已到边界。");
+        s.at += d;
+        return draw("已切到" + apps[s.wins[s.at].app] + "。");
       }
-      s.edge = "";
-      if (!s.mode && key === "talk") return assistant();
-      if (!s.mode && ["wheel", "overview"].includes(key)) {
+      if (key === "talk") {
+        if (!w) return draw("助手演示需要一个应用，请先打开。");
+        s.mode = "";
+        return assistant();
+      }
+      if (key === "help" && w) {
+        s.mode = s.mode === "help" ? "" : "help";
+        return draw(s.mode ? "查看当前动作。" : "返回应用。");
+      }
+      if (s.mode === "help") return draw("W 或 B 返回，不发送按键。");
+      if (!s.mode && key === "overview") {
         s.mode = key;
-        s.pick = key === "overview" ? s.at : 0;
+        s.pick = s.at;
         return draw("用上下键选择，A 确认，B 取消。");
+      }
+      if (!s.mode && k === 2) {
+        if (w.top) return draw("B 退出 top。");
+        if (key === "up") {
+          w.history = true;
+          return draw("输入行非空，不提交 top。");
+        }
+        if (key === "accept" && !w.history) {
+          w.top = true;
+          return draw("模拟执行 top，B 回到 Bash。");
+        }
+        return draw("当前没有可用的绑定。");
       }
       if (key === "up" || key === "down") {
         const n = key === "up" ? -1 : 1;
@@ -1371,25 +1398,13 @@
       s.mode = "";
       if (m === "open") {
         if (s.wins.length >= 8) return draw("演示最多八列，请复位。");
-        if (s.wins.length && s.side > 0) s.at++;
+
         s.wins.splice(s.at, 0, win(s.pick));
         return draw("已打开" + apps[s.pick] + "。");
       }
       if (m === "overview") {
         s.at = s.pick;
         return draw("已跳到选中列。");
-      }
-      if (m === "wheel") {
-        if (k === 1) {
-          w.zoom = [1.3, 1, 0.75, 1][s.pick];
-          return draw("图像已调整。");
-        }
-        if (k === 3 && s.pick === 1) return exportCopy();
-        if (k === 3 && s.pick === 2) {
-          return draw(show(1) ? "已定位到源图。" : "演示已满八列。");
-        }
-        if (s.pick !== 0 || k === 2)
-          return draw("示意动作「" + actions[k][s.pick] + "」，没有发出真实输入。");
       }
       if (k === 0 && w.file === 1) return draw(show(1) ? "已打开山脊.svg。" : "演示已满八列。");
       if (k === 1) {
@@ -1418,7 +1433,7 @@
         enter: "accept",
         escape: "back",
         o: "overview",
-        w: "wheel",
+        w: "help",
         r: "talk",
         l: "empty",
       }[e.key.toLowerCase()];

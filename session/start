@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+cd "$HOME"
+export AB_DE_HOME="${AB_DE_HOME:-$HOME/.local/share/ab-de}"
+export AB_MANUSCRIPTS="${AB_MANUSCRIPTS:-$HOME/.local/share/ab/manuscripts}"
+export PATH="$AB_DE_HOME/bin:$AB_DE_HOME/tools/usr/bin:/usr/local/bin:/usr/bin:/bin"
+export GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland XDG_SESSION_TYPE=wayland
+unset DISPLAY WAYLAND_DISPLAY NIRI_SOCKET
+exec niri -c "$AB_DE_HOME/config.kdl"

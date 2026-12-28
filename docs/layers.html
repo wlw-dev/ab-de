@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AB DE · 第二层</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f1;color:#242334;font:16px/1.65 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:26px 28px}header,footer,.bar,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header,footer{font:600 12px monospace;letter-spacing:1px;padding:12px 0;border-block:1px solid #878593}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.2;letter-spacing:-1px;margin:8px 0 20px}p{margin:10px 0}
+article{display:grid;grid-template-columns:1.12fr 1fr;gap:5%;align-items:center;margin:34px 0}
+aside{grid-column:2;grid-row:1}.console{border-radius:22px;background:#191825;color:#f0effa;padding:16px;box-shadow:0 12px 24px #21173d1a;position:relative;isolation:isolate}
+.bar{font:13px monospace}.muted{color:#a7a5bf}.bar strong,#out{color:#a2e8c7}
+pre{font:clamp(13px,2vw,17px)/2 monospace;margin:28px 0 14px}pre i{font-style:normal;color:#827e99}pre b{color:#d4bffb}pre span{color:#f6dcb0}
+#out{border-top:1px solid #5c576e;padding-top:12px;height:66px;font:14px/1.5 monospace;white-space:pre-wrap}
+#info{min-height:56px;font-size:14px;color:#e0dcf6}button{font:inherit;cursor:pointer;touch-action:manipulation;color:inherit;border:0;border-radius:12px;background:#39364c;padding:10px 12px;min-height:46px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button:active,button.on{background:#c9baf0;color:#201d30}button:focus-visible{outline:3px solid #ac99e2}
+.row button{flex:1;white-space:nowrap;font-size:14px;padding-inline:4px}#fn{touch-action:none;background:#cfc2f1;color:#251e3c}#fn.on{background:#a2e8c7}
+#overlay{position:absolute;inset:0 0 74px;display:grid;place-items:center;border-radius:22px;background:#191825ec;z-index:1}
+#overlay[hidden]{display:none}.wheel{position:relative;width:min(76%,270px);aspect-ratio:1;border:1px solid #726d8b;border-radius:50%;background:repeating-conic-gradient(from 45deg,#54506b 0deg 1deg,#2b293d 1deg 90deg);touch-action:none}
+.wheel button{position:absolute;transform:translate(-50%,-50%);left:50%;top:50%;background:transparent;min-width:64px;font-size:15px}
+.wheel button.on{background:#a2e8c7;color:#171527}.wheel #cancel{border:1px solid #726d8b;border-radius:50%;width:34%;aspect-ratio:1;background:#191825;font-size:13px}
+#N{top:15%}#S{top:85%}#W{left:15%}#E{left:85%}#reset{background:transparent;color:#5c517d;text-decoration:underline}
+a{color:inherit}.hint{color:#61567e;font-size:14px}dl{margin:24px 0 10px}dl div{display:grid;grid-template-columns:106px auto;border-top:1px solid #ceccd7;padding:10px 0}dt{font-weight:650}dd{margin:0}
+@media(max-width:740px){main{max-width:490px;padding:12px}article{display:flex;flex-direction:column;margin:18px 0;gap:20px;align-items:stretch}.console{padding:14px}h1{font-size:28px;margin:0 0 10px}.bar{font-size:12px}header,footer{font-size:11px}.row{gap:5px}.row button{font-size:13px}pre{margin:24px 0}#overlay{inset:0 0 68px}}
+</style>
+<main>
+<header><span>AB / DE　　04</span><span>输入实验　·　VIM</span></header>
+<article>
+<div class="console">
+<div class="bar"><span>foot　/　vim</span><strong id="mode">NORMAL</strong><span id="file">hello.py</span></div>
+<pre><i> 1　</i><b>def</b> hello():
+<i> 2　</i>    <b>print</b>(<span id="message">"Hello, AB"</span>)
+<i> 3　</i>
+<i> 4　</i>hello()<span>▌</span>
+<i> ~</i></pre>
+<div id="out">$ python hello.py
+Hello, AB</div>
+<div id="info" role="status">按 A 运行，也可以打开轮盘选择动作。</div>
+<div class="row">
+<button id="fn">LT 轮盘</button><button id="act">A 运行</button><button id="rt">RT 助手</button><button id="dict">听写</button>
+</div>
+<div id="overlay" hidden><div class="wheel">
+<button id="N">保存</button><button id="E">重做</button><button id="S">查找</button><button id="W">撤销</button><button id="cancel">取消</button>
+</div></div>
+</div>
+<aside>
+<h1>按住，换一层。</h1>
+<p>在同一个 Vim 窗口里，按 A 运行文件，按住 LT 再按 A 保存。轮盘和触屏也能调用同一个保存动作。</p>
+<dl>
+<div><dt>手柄</dt><dd>按住 LT，左摇杆选方向，松开 LT 执行。回中再松开取消。</dd></div>
+<div><dt>触屏</dt><dd>点轮盘再点选，或从轮盘键按住滑向目标方向，抬手执行。滑回起点取消。</dd></div>
+<div><dt>键盘</dt><dd>按住 W 进入第二层，方向键模拟摇杆，A 执行动作，R 模拟右扳机。</dd></div>
+</dl>
+<p class="hint">试试先按住 W 再按 R，直接听写。单按 R 则由助手判断意图。此页使用模拟数据，不录音，不执行代码。</p>
+<button id="reset">恢复示例</button>
+</aside>
+</article>
+<footer><a href="design.html">‹ 返回设计报告</a><span id="pad">键盘 / 触屏</span></footer>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const directions = ["N","E","S","W"];
+const bindings = {A:"run","fn:A":"save",N:"save",E:"redo",S:"find",W:"undo"};
+let layer=null, selected=null, consumed=false, voice=null, pointer=null;
+let doc, saved, history, cursor;
+function notice(text){el("info").textContent=text}
+function render(){
+ el("overlay").hidden=!layer || !!voice;
+
+ el("dict").style.visibility=layer ? "hidden" : "visible";
+ el("fn").classList.toggle("on",!!layer);
+ el("mode").textContent=voice ? (voice==="dictate"?"听写":"助手") : layer?"FN":"NORMAL";
+ el("act").textContent=layer?"A 保存":"A 运行";
+ el("rt").textContent=layer?"RT 听写":"RT 助手";
+ el("file").textContent="hello.py"+(doc===saved?"":" [+]");
+ el("message").textContent=JSON.stringify(doc);
+ for(const id of directions) el(id).classList.toggle("on",selected===id);
+}
+function cancel(){
+ layer=selected=voice=pointer=null; consumed=false; render();
+}
+function reset(){
+ history=["Hello","Hello, AB"];cursor=1;doc=saved=history[cursor];cancel();
+ el("out").textContent="$ python hello.py\nHello, AB";notice("按 A 运行，也可以打开轮盘选择动作。");
+}
+function act(id){
+ if(voice)return;
+ if(id==="run"){
+   if(saved!==doc)return notice("文件已修改。用 LT + A 保存后再运行。");
+   el("out").textContent="$ python hello.py\n"+doc;notice("A · 已运行当前保存的版本。");
+ }else if(id==="save"){saved=doc;notice("已保存 hello.py。")}
+ else if(id==="undo"||id==="redo"){
+   const next=cursor+(id==="undo"?-1:1);
+   if(next<0||next>=history.length)return notice("没有更多修改。");
+   cursor=next;doc=history[cursor];notice(id==="undo"?"已撤销一次修改。":"已重做一次修改。");
+ }else if(id==="find"){el("out").textContent="/hello\n2 处匹配";notice("查找 · hello");}
+ render();
+}
+function begin(source){
+ if(voice||layer)return;
+ layer=source;selected=null;consumed=false;render();
+ if(source!=="touch")reveal();
+}
+function choose(dir){
+ if(!layer||voice||consumed||dir===selected)return;
+ selected=dir;render();
+}
+function vector(x,y){
+ const id=Math.hypot(x,y)<0.4?null:directions[(Math.round(Math.atan2(y,x)*2/Math.PI)+5)%4];
+ choose(id);
+}
+function release(source){
+ if(layer!==source)return;
+ const key=consumed||voice?null:selected;
+ layer=selected=pointer=null;render();
+ if(key)act(bindings[key]);else if(!voice&&!consumed)notice("已取消。");
+}
+function direct(){
+ if(voice)return;
+ const action=bindings[layer?"fn:A":"A"];
+ if(layer==="tap")cancel();
+ else if(layer){consumed=true;selected=null}
+ act(action);
+}
+function startVoice(source,forced=false){
+ if(voice)return;
+ voice=forced||layer?"dictate":"agent";voiceSource=source;
+ if(layer){consumed=true;selected=null;if(layer==="tap")layer=null}
+ render();
+}
+let voiceSource;
+function stopVoice(source){
+ if(!voice||source!==voiceSource)return;
+ const dictating=voice==="dictate";voice=null;
+ if(dictating){
+   history.splice(cursor+1);history.push("你好，世界");doc=history[++cursor];
+   notice("听写 · 仅插入示例文字，未提交或运行。");
+ }else{notice("助手 · 当前文件定义了 hello 函数，调用后打印一行问候。")}
+ render();
+}
+el("reset").onclick=reset;
+el("act").onclick=direct;
+for(const id of ["rt","dict"])el(id).onclick=()=>{startVoice("touch",id==="dict");stopVoice("touch")};
+el("cancel").onclick=()=>{cancel();notice("已取消。")};
+for(const id of directions)el(id).onclick=()=>{if(layer==="tap"){cancel();act(bindings[id])}};
+const fn=el("fn");
+fn.oncontextmenu=e=>e.preventDefault();
+fn.onpointerdown=e=>{
+ if(voice||layer&&layer!=="tap")return;
+ if(layer==="tap"){cancel();return}
+ fn.setPointerCapture(e.pointerId);
+ pointer={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),moved:false};
+ begin("touch");
+};
+function drag(e){
+ if(pointer?.id!==e.pointerId)return;
+ const x=e.clientX-pointer.x,y=e.clientY-pointer.y;
+ if(Math.hypot(x,y)>20)pointer.moved=true;
+ if(pointer.moved)vector(x/50,y/50);
+}
+fn.onpointermove=drag;
+fn.onpointerup=e=>{
+ if(pointer?.id!==e.pointerId)return;
+ drag(e);
+ if(!pointer.moved&&!consumed&&performance.now()-pointer.time<350){layer="tap";pointer=null;render()}
+ else release("touch");
+};
+fn.onpointercancel=()=>cancel();
+// 触屏抬手后浏览器还会派发 click。提前滚动会让这次点击落到轮盘项上。
+function reveal(){fn.closest(".console").scrollIntoView({block:"nearest"})}
+fn.onclick=e=>{
+ if(e.detail===0){if(layer==="tap")cancel();else begin("tap")}
+ else if(layer==="tap")reveal();
+};
+const arrows={ArrowUp:"N",ArrowRight:"E",ArrowDown:"S",ArrowLeft:"W"};
+window.onkeydown=e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+ if(e.code==="KeyW")begin("keyboard");
+ if(e.code==="KeyR")startVoice("keyboard");
+ if(e.code==="KeyA")direct();
+ if(e.code==="Escape")cancel();
+ if(e.code in arrows&&layer==="keyboard"){e.preventDefault();choose(arrows[e.code])}
+};
+window.onkeyup=e=>{
+ if(e.code==="KeyW")release("keyboard");
+ if(e.code==="KeyR")stopVoice("keyboard");
+ if(layer==="keyboard"&&arrows[e.code]===selected)choose(null);
+};
+window.onblur=cancel;
+document.addEventListener("visibilitychange",()=>{if(document.hidden)cancel()});
+// 只在检测到标准手柄时采样。先等摇杆回中，避免进入层时继承旧偏移。
+let pad=null,prev=[],armed=false;
+function poll(){
+ const gamepad=navigator.getGamepads()[pad];
+ if(!gamepad)return;
+ if(!document.hasFocus()){prev=[true,true,true];requestAnimationFrame(poll);return}
+ const now=[6,7,0].map(i=>!!gamepad.buttons[i]?.pressed);
+ const [lt,rt,a]=now;
+ if(lt&&!prev[0]){begin("pad");armed=false}
+ if(rt&&!prev[1])startVoice("pad");
+ if(a&&!prev[2])direct();
+ if(lt&&layer==="pad"){
+   const [x,y]=gamepad.axes;
+   if(Math.hypot(x,y)<0.4)armed=true;
+   if(armed)vector(x,y);
+ }
+ if(!lt&&prev[0])release("pad");
+ if(!rt&&prev[1])stopVoice("pad");
+ prev=now;requestAnimationFrame(poll);
+}
+window.addEventListener("gamepadconnected",e=>{
+ if(pad!==null||e.gamepad.mapping!=="standard")return;
+ pad=e.gamepad.index;prev=[];el("pad").textContent="已连接标准手柄";poll();
+});
+window.addEventListener("gamepaddisconnected",e=>{
+ if(pad===e.gamepad.index){pad=null;cancel();el("pad").textContent="键盘 / 触屏"}
+});
+reset();
+</script>
+</html>

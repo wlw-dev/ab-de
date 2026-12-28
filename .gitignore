@@ -5,3 +5,10 @@
 *.local.*
 /target/
 /node_modules/
+
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+*.wav
+*.aiff

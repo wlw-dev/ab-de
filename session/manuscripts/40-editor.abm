@@ -1,0 +1,36 @@
+---
+version: 1
+id: editor
+kind: gui
+match: [mousepad, org.xfce.mousepad, Mousepad]
+launch:
+  title: 文本编辑器
+  argv: [mousepad]
+  requires: [mousepad]
+actions:
+  input.up:
+    label: 向上
+    when: {}
+    run: {type: key, key: Up}
+  input.down:
+    label: 向下
+    when: {}
+    run: {type: key, key: Down}
+  input.left:
+    label: 向左
+    when: {}
+    run: {type: key, key: Left}
+  input.right:
+    label: 向右
+    when: {}
+    run: {type: key, key: Right}
+bindings:
+- trigger: {kind: press, key: UP}
+  action: input.up
+- trigger: {kind: press, key: DOWN}
+  action: input.down
+- trigger: {kind: press, key: LEFT}
+  action: input.left
+- trigger: {kind: press, key: RIGHT}
+  action: input.right
+---

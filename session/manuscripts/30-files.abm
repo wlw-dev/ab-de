@@ -1,0 +1,48 @@
+---
+version: 1
+id: files
+kind: gui
+match: [thunar, Thunar, org.xfce.Thunar]
+launch:
+  title: 文件管理器
+  argv: [thunar]
+  requires: [thunar]
+actions:
+  input.up:
+    label: 向上
+    when: {}
+    run: {type: key, key: Up}
+  input.down:
+    label: 向下
+    when: {}
+    run: {type: key, key: Down}
+  input.left:
+    label: 向左
+    when: {}
+    run: {type: key, key: Left}
+  input.right:
+    label: 向右
+    when: {}
+    run: {type: key, key: Right}
+  input.a:
+    label: 打开
+    when: {}
+    run: {type: key, key: Return}
+  input.b:
+    label: 上级目录
+    when: {}
+    run: {type: key, key: BackSpace}
+bindings:
+- trigger: {kind: press, key: UP}
+  action: input.up
+- trigger: {kind: press, key: DOWN}
+  action: input.down
+- trigger: {kind: press, key: LEFT}
+  action: input.left
+- trigger: {kind: press, key: RIGHT}
+  action: input.right
+- trigger: {kind: press, key: A}
+  action: input.a
+- trigger: {kind: press, key: B}
+  action: input.b
+---
