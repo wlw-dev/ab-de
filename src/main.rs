@@ -5,7 +5,7 @@ mod input;
 mod terminal;
 mod voice;
 mod workspace;
-use ab_core::{Catalog, Manuscript, Route, route};
+use ab_core::{Catalog, Recipe, Route, route};
 use serde_json::{Value, json};
 use std::{
     env,
@@ -47,7 +47,7 @@ fn ipc(req: Value) -> io::Result<Value> {
     Ok(parsed["Ok"].take())
 }
 
-fn missing(app: &Manuscript) -> Vec<String> {
+fn missing(app: &Recipe) -> Vec<String> {
     let l = app.launch.as_ref().unwrap();
     let paths = env::var_os("PATH").unwrap_or_default();
     use std::os::unix::fs::PermissionsExt;
@@ -66,7 +66,7 @@ fn missing(app: &Manuscript) -> Vec<String> {
 }
 
 fn launch(
-    app: &Manuscript,
+    app: &Recipe,
     catalog: &Catalog,
     terminals: &mut terminal::Terminals,
     tx: Sender<Event>,
@@ -301,7 +301,7 @@ fn main() -> io::Result<()> {
                 .exec());
         }
         Some("--inspect") => {
-            let m = Manuscript::read(Path::new(
+            let m = Recipe::read(Path::new(
                 &env::args_os()
                     .nth(2)
                     .ok_or_else(|| io::Error::other("缺少文件"))?,
@@ -349,8 +349,8 @@ fn main() -> io::Result<()> {
         _ => {}
     }
     let home = PathBuf::from(env::var_os("AB_DE_HOME").expect("AB_DE_HOME"));
-    let dir = PathBuf::from(env::var_os("AB_MANUSCRIPTS").expect("AB_MANUSCRIPTS"));
-    let launcher = Manuscript::read(&home.join("launcher.abm")).map_err(io::Error::other)?;
+    let dir = PathBuf::from(env::var_os("AB_RECIPES").expect("AB_RECIPES"));
+    let launcher = Recipe::read(&home.join("launcher.abr")).map_err(io::Error::other)?;
     let source = input::Source::open()?;
     let (tx, rx) = mpsc::channel();
     // 会话关闭时结束输入线程，防止下次登录后出现两个读手柄的进程。
@@ -610,13 +610,13 @@ mod tests {
     use super::*;
     #[test]
     fn virtual_dependencies_are_not_executed() {
-        let app=Manuscript::parse("---\nversion: 2\nid: mini\nrevision: 1\nkind: application\ninterface: virtual\nlaunch: {title: 测试, requires: [ab-no-such-provider-759]}\nactions: {}\nbindings: []\n---\n").unwrap();
+        let app=Recipe::parse("---\nversion: 2\nid: mini\nrevision: 1\nkind: application\ninterface: virtual\nlaunch: {title: 测试, requires: [ab-no-such-provider-759]}\nactions: {}\nbindings: []\n---\n").unwrap();
         assert_eq!(missing(&app), vec!["ab-no-such-provider-759"]);
         assert!(app.launch.as_ref().unwrap().argv.is_empty());
     }
     #[test]
     fn directory_and_buttons() {
-        let catalog = Catalog::scan(Path::new("session/manuscripts")).unwrap();
+        let catalog = Catalog::scan(Path::new("session/recipes")).unwrap();
         assert!(catalog.skipped.is_empty());
         assert_eq!(catalog.apps.len(), 7);
         let shell = &catalog.apps[0];
@@ -627,7 +627,7 @@ mod tests {
             catalog.apps[1].resolve("B", &json!({})).unwrap()["key"],
             "F10"
         );
-        let launcher = Manuscript::read(Path::new("session/launcher.abm")).unwrap();
+        let launcher = Recipe::read(Path::new("session/launcher.abr")).unwrap();
         assert_eq!(launcher.resolve("A", &json!({})).unwrap()["name"], "open");
         assert_eq!(launcher.resolve("B", &json!({})).unwrap()["name"], "cancel");
     }

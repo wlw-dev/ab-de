@@ -1,6 +1,6 @@
 # AB DE
 
-AB Desktop Environment 是面向 Linux 掌机的原生 Wayland 桌面。上游 [niri](https://github.com/niri-wm/niri) 管理滚动平铺、动画和焦点环，[AB Core](https://github.com/wlw-dev/ab-core) 负责 Manuscript 目录与输入路由，启动器是按需运行的 GTK 3 Layer Shell 窗口。
+AB Desktop Environment 是面向 Linux 掌机的原生 Wayland 桌面。上游 [niri](https://github.com/niri-wm/niri) 管理滚动平铺、动画和焦点环，[AB Core](https://github.com/wlw-dev/ab-core) 负责 Recipe 目录与输入路由，启动器是按需运行的 GTK 3 Layer Shell 窗口。
 
 [架构与平台边界](docs/architecture.md) · [开发约定](AGENTS.md)
 
@@ -19,9 +19,9 @@ AB DE 只接收逻辑按键。Linux 64 位宿主可读取系统指定的 evdev �
 | LT | 按住查找 fn 层绑定，未定义时留空 |
 | RT | 按住说话，松开后由豆包转写，DeepSeek 结合当前应用理解请求 |
 | LT + RT | 按住 LT 再按 RT，松开 RT 后仅由豆包听写 |
-| 方向键、A/B/X/Y、L3/R3 | 由当前应用的 Manuscript 决定。Start、Select 留空 |
+| 方向键、A/B/X/Y、L3/R3 | 由当前应用的 Recipe 决定。Start、Select 留空 |
 
-启动器的 [独立 Manuscript](session/launcher.abm) 定义上、下、A 打开、B 取消。进入 Bash 后 A 和 B 均为空。文件管理器定义 A 打开、B 返回上级目录。
+启动器的 [独立 Recipe](session/launcher.abr) 定义上、下、A 打开、B 取消。进入 Bash 后 A 和 B 均为空。文件管理器定义 A 打开、B 返回上级目录。
 
 ### 系统设置与语音
 
@@ -49,11 +49,11 @@ AB DE 只接收逻辑按键。Linux 64 位宿主可读取系统指定的 evdev �
 
 在带有本次 `NIRI_SOCKET` 的终端运行 `ab-de --context`，可以查看焦点应用的最小公开上下文。缺少匹配时返回 `null`。查询只读，不提供动作执行权限。不发送完整应用目录、执行参数或输入键表。
 
-### 从 Manuscript 启动应用
+### 从 Recipe 启动应用
 
-参见 [Manuscript v2、在线安装与验证](docs/manuscript-v2.md) 和 [八份定义](session/manuscripts)。只有显式 launch 的应用显示在菜单中。终端和编辑器按声明获取 Bridge。系统监视器只需要底层软件。视频压缩器使用本地 GTK 自动表单与通用受控进程，需安装系统 ffmpeg、ffprobe。
+参见 [Recipe v2、在线安装与验证](docs/recipe-v2.md) 和 [八份定义](session/recipes)。只有显式 launch 的应用显示在菜单中。终端和编辑器按声明获取 Bridge。系统监视器只需要底层软件。视频压缩器使用本地 GTK 自动表单与通用受控进程，需安装系统 ffmpeg、ffprobe。
 
-只扫描受信任目录顶层的普通 .abm 文件。隐藏文件和软链接跳过，重复 ID 停用。旧版 AB_MANUSCRIPTS 目录在首次受管安装前仍可用。切换到受管版本时需一并选择希望保留的描述。普通扫描不会给插件或进程计划授权。
+只扫描受信任目录顶层的普通 .abr 文件。隐藏文件和软链接跳过，重复 ID 停用。首次受管安装前可通过 `AB_RECIPES` 指定目录，默认使用 `~/.local/share/ab/recipes`。切换到受管版本时需一并选择希望保留的描述。普通扫描不会给插件或进程计划授权。
 
 ### 构建与运行
 
@@ -70,22 +70,22 @@ python3 tests/evdev.py target/release/ab-de
 python3 tests/workspaces.py target/release/ab-de
 python3 tests/voice.py
 base="$HOME/.local/share/ab-de"
-apps="$HOME/.local/share/ab/manuscripts"
+apps="$HOME/.local/share/ab/recipes"
 mkdir -p "$base/bin" "$apps"
 install -m755 target/release/ab-de "$base/bin/"
 install -m755 session/start "$base/"
-install -m644 session/config.kdl session/launcher.py session/launcher.abm "$base/"
+install -m644 session/config.kdl session/launcher.py session/launcher.abr "$base/"
 install -m644 session/providers.py session/settings.py session/voice.py session/local_agent.py "$base/"
 # 随桌面安装文字助手。只构建手动宿主时可跳过以下两行。
 cargo build --release --locked --manifest-path local-agent/Cargo.toml
 install -m755 local-agent/target/release/ab-local-agent "$base/bin/"
 install -m644 session/install.py session/ab_values.py session/capabilities.py session/process.py session/forms.py "$base/"
 # 首次接入须由管理员提供可信源文件，当前仓库没有预设生产源。
-"$base/bin/ab-de" --install --source "$HOME/ab-source.json" session/manuscripts/*.abm
+"$base/bin/ab-de" --install --source "$HOME/ab-source.json" session/recipes/*.abr
 niri validate -c "$base/config.kdl"
 ```
 
-没有可信 Bridge 源时，可单独安装无需桥接的描述，例如 `"$base/bin/ab-de" --install session/manuscripts/20-monitor.abm`。升级会保留用户文件，新会话应用变更。旧版专用执行名需按示例迁移。
+没有可信 Bridge 源时，可单独安装无需桥接的描述，例如 `"$base/bin/ab-de" --install session/recipes/20-monitor.abr`。升级会保留用户文件，新会话应用变更。旧版专用执行名需按示例迁移。
 
 在本地活动文本终端运行 `~/.local/share/ab-de/start`。启动时若工作区已有窗口，直接保留当前工作。外接键盘可按 Mod+Shift+E 退出会话。退出会关闭当前会话的窗口，请先保存工作。默认启动目标不变。若自行编译 niri，可以把二进制放到 `$base/bin/`。掌机测试使用官方 v26.04 源码和锁定依赖，在 Debian 13 ARM64 构建容器运行 `cargo build --release --locked --no-default-features --bin niri`。
 
@@ -103,7 +103,7 @@ niri validate -c "$base/config.kdl"
 
 后两个变量需成对提供。比如测试表可写成 `20 LB` 和 `21 RB` 两行，实际数值由硬件层提供。允许 MENU、LB、RB、LT、RT、UP、DOWN、LEFT、RIGHT、A、B、X、Y、L3、R3。未知键名、重复键码或空表会拒绝启动输入宿主。宿主只在启动时读表一次，随后阻塞读取按下和释放，忽略系统重复事件。换设备或改表后需重启宿主。设备断开时输入宿主退出，当前版本不支持自动热插拔重连。
 
-`ab-de --stdin` 可直接接收每行一个逻辑键名，释放时加 `-` 前缀，便于测试。设备键表不进入 Manuscript 或 Agent 上下文。应用映射与全局路由仍分别由 Manuscript 和 AB Core 负责。
+`ab-de --stdin` 可直接接收每行一个逻辑键名，释放时加 `-` 前缀，便于测试。设备键表不进入 Recipe 或 Agent 上下文。应用映射与全局路由仍分别由 Recipe 和 AB Core 负责。
 
 ## 浏览器交互设计稿
 
@@ -135,9 +135,9 @@ xdg-open docs/design.html
 
 ## 应用描述与助手
 
-AB Manuscript 独立于桌面宿主。每个应用用同一份声明描述动作、启用条件、手柄绑定和助手说明。个人覆盖可以新增启动命令、编辑器指令或应用动作。手柄路径只查本地动作表。普通 RT 的语音经转写后进入 Agent，LT + RT 则直接听写。对普通 RT 的请求，Agent 可以选择听写、请求动作、查找能力或澄清。
+AB Recipe 独立于桌面宿主。每个应用用同一份声明描述动作、启用条件、手柄绑定和助手说明。个人覆盖可以新增启动命令、编辑器指令或应用动作。手柄路径只查本地动作表。普通 RT 的语音经转写后进入 Agent，LT + RT 则直接听写。对普通 RT 的请求，Agent 可以选择听写、请求动作、查找能力或澄清。
 
-[开发联调说明](dev/README.md) 介绍豆包语音、DeepSeek 与独立 Manuscript 示例。浏览器演示与真实服务分离。
+[开发联调说明](dev/README.md) 介绍豆包语音、DeepSeek 与独立 Recipe 示例。浏览器演示与真实服务分离。
 
 ## 产品约定
 

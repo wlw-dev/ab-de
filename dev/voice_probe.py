@@ -170,9 +170,9 @@ def propose(text, ctx):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--manuscripts",
+        "--recipes",
         type=Path,
-        default=Path(__file__).resolve().parents[2] / "ab-manuscript",
+        default=Path(__file__).resolve().parents[2] / "ab-recipe",
     )
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--wav", type=Path)
@@ -181,17 +181,17 @@ def main():
     mode.add_argument("--unknown", action="store_true")
     mode.add_argument("--cache", type=Path, help="本地生成的 Bash 分区缓存")
     args = parser.parse_args()
-    root = args.manuscripts.resolve()
+    root = args.recipes.resolve()
     ctx = {"app": "unknown", "actions": {}}
     if not args.unknown:
         # 仅从受信任的同级参考实现加载代码，参数指定的目录只读取配置。
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ab-manuscript"))
-        from ab_manuscript import Manuscript, Runtime
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ab-recipe"))
+        from ab_recipe import Recipe, Runtime
 
         app = (
             Runtime(args.cache)
             if args.cache
-            else Manuscript(root / "examples/bash.abm", root / "user/bash.abm")
+            else Recipe(root / "examples/bash.abr", root / "user/bash.abr")
         )
         ctx = app.context({"mode": "prompt", "line_empty": True})
         if ctx["app"] != "bash":

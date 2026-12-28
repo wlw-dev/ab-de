@@ -124,13 +124,13 @@ def main(binary, gtk, scenario="video"):
         files.mkdir()
         apps = home / "apps"
         apps.mkdir()
-        for item in ("70-ffmpeg.abm", "80-compressor.abm"):
-            shutil.copy(ROOT / "session/manuscripts" / item, apps)
-        leaf = apps / "70-ffmpeg.abm"
+        for item in ("70-ffmpeg.abr", "80-compressor.abr"):
+            shutil.copy(ROOT / "session/recipes" / item, apps)
+        leaf = apps / "70-ffmpeg.abr"
         if scenario == "copy":
             leaf.unlink()
-            (apps / "80-compressor.abm").unlink()
-            shutil.copy(ROOT / "tests/copy.abm", apps)
+            (apps / "80-compressor.abr").unlink()
+            shutil.copy(ROOT / "tests/copy.abr", apps)
         elif scenario != "video":
             a, z = {
                 "probe": ("equals: h264", "equals: bogus"),
@@ -141,7 +141,7 @@ def main(binary, gtk, scenario="video"):
             leaf.write_text(leaf.read_text().replace(a, z))
         no_ui = "--no-ui" in sys.argv
         if no_ui:
-            path = apps / "80-compressor.abm"
+            path = apps / "80-compressor.abr"
             text = path.read_text()
             path.write_text(
                 text.split("\nui:")[0] + "\nbindings:" + text.split("\nbindings:")[1]
@@ -150,8 +150,8 @@ def main(binary, gtk, scenario="video"):
         from online import install
 
         shutil.copy(ROOT / "session/install.py", home)
-        install(binary, home, *apps.glob("*.abm"))
-        for item in ("launcher.abm", "capabilities.py", "ab_values.py", "process.py"):
+        install(binary, home, *apps.glob("*.abr"))
+        for item in ("launcher.abr", "capabilities.py", "ab_values.py", "process.py"):
             shutil.copy(ROOT / "session" / item, home)
         (home / "launcher.py").write_text("""
 import sys,json
@@ -191,7 +191,7 @@ sys.stdin.readline()
             os.environ,
             HOME=str(files),
             NIRI_SOCKET=str(home / "niri"),
-            AB_MANUSCRIPTS=str(apps),
+            AB_RECIPES=str(apps),
             AB_DE_HOME=tmp,
         )
         with socket.socket(socket.AF_UNIX) as sock:

@@ -3,7 +3,7 @@ use super::{
     Event, focused,
     terminal::{Target, Terminals},
 };
-use ab_core::{Catalog, Manuscript};
+use ab_core::{Catalog, Recipe};
 use serde_json::{Value, json};
 use std::sync::{
     Arc,
@@ -23,7 +23,7 @@ fn deny() -> io::Error {
     io::Error::other("动作或状态不可用")
 }
 
-pub fn state(app: &Manuscript, terms: &Terminals, t: &Target) -> Value {
+pub fn state(app: &Recipe, terms: &Terminals, t: &Target) -> Value {
     let mut out = json!({});
     let Some(link) = terms.connection(app, t, "state.get") else {
         return out;
@@ -53,7 +53,7 @@ pub fn state(app: &Manuscript, terms: &Terminals, t: &Target) -> Value {
     out
 }
 
-pub fn agent_allowed(app: &Manuscript, terms: &Terminals, t: &Target, name: &str) -> bool {
+pub fn agent_allowed(app: &Recipe, terms: &Terminals, t: &Target, name: &str) -> bool {
     app.action(name).is_some_and(|a| {
         a["agent"] == true
             && a["parameters"] == json!({})
@@ -66,7 +66,7 @@ pub fn agent_allowed(app: &Manuscript, terms: &Terminals, t: &Target, name: &str
     })
 }
 
-pub fn writable(app: &Manuscript, terms: &Terminals, t: Option<&Target>, state: &Value) -> bool {
+pub fn writable(app: &Recipe, terms: &Terminals, t: Option<&Target>, state: &Value) -> bool {
     if !terms.trusted(app) {
         return false;
     }
@@ -92,7 +92,7 @@ pub fn writable(app: &Manuscript, terms: &Terminals, t: Option<&Target>, state: 
         }
 }
 
-fn require_fields(app: &Manuscript, a: &Value) -> io::Result<Value> {
+fn require_fields(app: &Recipe, a: &Value) -> io::Result<Value> {
     let d = app.definition.as_ref().ok_or_else(deny)?;
     let mut required = json!({});
     for (k, v) in a["when"].as_object().unwrap() {
@@ -106,7 +106,7 @@ fn require_fields(app: &Manuscript, a: &Value) -> io::Result<Value> {
     Ok(required)
 }
 
-pub fn text(app: &Manuscript, terms: &mut Terminals, t: &Target, value: &str) -> io::Result<()> {
+pub fn text(app: &Recipe, terms: &mut Terminals, t: &Target, value: &str) -> io::Result<()> {
     let fresh = state(app, terms, t);
     if !writable(app, terms, Some(t), &fresh) || terms.target(&focused()?).as_ref() != Some(t) {
         return Err(deny());
@@ -126,7 +126,7 @@ pub fn text(app: &Manuscript, terms: &mut Terminals, t: &Target, value: &str) ->
 }
 
 fn dispatch(
-    app: &Manuscript,
+    app: &Recipe,
     name: &str,
     terms: &Terminals,
     t: &Target,
@@ -186,7 +186,7 @@ fn dispatch(
 }
 
 pub fn manual(
-    app: &Manuscript,
+    app: &Recipe,
     name: &str,
     terms: &mut Terminals,
     t: Option<&Target>,
@@ -246,7 +246,7 @@ pub fn manual(
     Err(deny())
 }
 
-pub fn apply(app: &Manuscript, name: &str, terms: &Terminals, t: &Target) -> io::Result<bool> {
+pub fn apply(app: &Recipe, name: &str, terms: &Terminals, t: &Target) -> io::Result<bool> {
     if !agent_allowed(app, terms, t, name) {
         return Err(deny());
     }
@@ -304,7 +304,7 @@ fn provenance(catalog: &Catalog, node: &mut Value) {
         provenance(catalog, sub)
     }
 }
-pub fn form(app: &Manuscript, catalog: &Catalog, tx: Sender<Event>) -> io::Result<()> {
+pub fn form(app: &Recipe, catalog: &Catalog, tx: Sender<Event>) -> io::Result<()> {
     let d = app
         .definition
         .as_ref()

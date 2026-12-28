@@ -18,7 +18,7 @@ with TemporaryDirectory(dir="/tmp") as tmp:
     home = Path(tmp)
     apps = home / "apps"
     apps.mkdir()
-    shutil.copy(ROOT / "session/launcher.abm", home)
+    shutil.copy(ROOT / "session/launcher.abr", home)
     if "--gtk" in sys.argv:
         for name in ("voice.py", "local_agent.py", "providers.py"):
             shutil.copy(ROOT / "session" / name, home)
@@ -30,7 +30,7 @@ preview(json.loads(sys.stdin.readline()))
 """)
     (home / "demo").write_text("#!/bin/sh\necho demo >> launched\n")
     (home / "demo").chmod(0o700)
-    (apps / "demo.abm").write_text("""---
+    (apps / "demo.abr").write_text("""---
 version: 1
 id: demo
 kind: gui
@@ -46,7 +46,7 @@ bindings:
     env = dict(
         os.environ,
         AB_DE_HOME=tmp,
-        AB_MANUSCRIPTS=str(apps),
+        AB_RECIPES=str(apps),
         NIRI_SOCKET=str(home / "ipc"),
         PATH=tmp + ":" + os.environ["PATH"],
     )

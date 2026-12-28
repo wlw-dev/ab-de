@@ -15,7 +15,7 @@ import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-APPS = ROOT / "session/manuscripts"
+APPS = ROOT / "session/recipes"
 
 
 @contextmanager
@@ -106,10 +106,14 @@ def test(binary):
         for file in [".bashrc", ".vimrc"]:
             (home / file).write_text("mine")
         current = home / "current"
-        shell = APPS / "10-terminal.abm"
-        editor = APPS / "50-vim.abm"
+        shell = APPS / "10-terminal.abr"
+        editor = APPS / "50-vim.abr"
         with repository(home) as (source, packages, sign):
             repo = home / "repo"
+            old_suffix = home / "monitor.abm"
+            old_suffix.write_bytes((APPS / "20-monitor.abr").read_bytes())
+            install(binary, home, old_suffix, ok=False)
+            assert not current.exists()
             install(binary, home, shell, ok=False)
             install(binary, home, shell, "--source", source, answer="no", ok=False)
             assert not current.exists()
@@ -152,7 +156,7 @@ def test(binary):
             assert current.resolve() != old
             install(binary, home, "--rollback")
             assert current.resolve() == old
-        second = home / "other.abm"
+        second = home / "other.abr"
         second.write_text(
             editor.read_text()
             .replace("id: vim", "id: other")

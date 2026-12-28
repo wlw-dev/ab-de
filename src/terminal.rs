@@ -1,6 +1,6 @@
 //! foot 的一个窗口对应一个 Linux 终端会话。仅在有操作或需要上下文时查询前台进程组。
 use super::Event;
-use ab_core::Manuscript;
+use ab_core::Recipe;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::{
@@ -534,15 +534,10 @@ impl Terminals {
         ));
         Ok(())
     }
-    pub fn trusted(&self, app: &Manuscript) -> bool {
+    pub fn trusted(&self, app: &Recipe) -> bool {
         self.policy["apps"][&app.id]["digest"] == app.source_digest
     }
-    pub fn connection(
-        &self,
-        app: &Manuscript,
-        t: &Target,
-        method: &str,
-    ) -> Option<Arc<Connection>> {
+    pub fn connection(&self, app: &Recipe, t: &Target, method: &str) -> Option<Arc<Connection>> {
         if !self.trusted(app) {
             return None;
         }

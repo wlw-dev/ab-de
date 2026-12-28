@@ -1,10 +1,10 @@
-# Manuscript v2 在 AB DE 中的实现
+# Recipe v2 在 AB DE 中的实现
 
-同一份描述驱动手动界面和助手提议。桌面掌握真实目标、权限和最终交付。示例的应用名、状态值、按键语义与转码参数只在 [描述目录](../session/manuscripts) 或应用侧组件内维护。
+同一份描述驱动手动界面和助手提议。桌面掌握真实目标、权限和最终交付。示例的应用名、状态值、按键语义与转码参数只在 [描述目录](../session/recipes) 或应用侧组件内维护。
 
 ```mermaid
 flowchart TD
-  File["用户选择 .abm"] --> Validate["Core 校验类型、引用和依赖"]
+  File["用户选择 .abr"] --> Validate["Core 校验类型、引用和依赖"]
   Validate --> Installer["核对受信源、签名、代码、权限"]
   Installer --> Active["原子激活受管代次"]
   Active --> Catalog["会话目录"]
@@ -26,14 +26,14 @@ flowchart TD
 
 ## 安装与维护
 
-先完成 [桌面安装](../README.md#构建与运行)。依赖源由管理员或用户独立指定，不能从 .abm 读取。当前没有配置生产源。首次信任用独立获取并核对过的源文件，字段为 url 和 public_key，分别是 HTTPS 根地址和 PEM 格式的 Ed25519 公钥。测试允许回环 HTTP。切勿把随下载物返回的公钥直接当作信任根。
+先完成 [桌面安装](../README.md#构建与运行)。依赖源由管理员或用户独立指定，不能从 .abr 读取。当前没有配置生产源。首次信任用独立获取并核对过的源文件，字段为 url 和 public_key，分别是 HTTPS 根地址和 PEM 格式的 Ed25519 公钥。测试允许回环 HTTP。切勿把随下载物返回的公钥直接当作信任根。
 
 ```sh
 base="$HOME/.local/share/ab-de"
-"$base/bin/ab-de" --install --source "$HOME/ab-source.json" session/manuscripts/10-terminal.abm
-"$base/bin/ab-de" --install session/manuscripts/50-vim.abm
-"$base/bin/ab-de" --install session/manuscripts/20-monitor.abm
-"$base/bin/ab-de" --install session/manuscripts/70-ffmpeg.abm session/manuscripts/80-compressor.abm
+"$base/bin/ab-de" --install --source "$HOME/ab-source.json" session/recipes/10-terminal.abr
+"$base/bin/ab-de" --install session/recipes/50-vim.abr
+"$base/bin/ab-de" --install session/recipes/20-monitor.abr
+"$base/bin/ab-de" --install session/recipes/70-ffmpeg.abr session/recipes/80-compressor.abr
 ```
 
 也能一次显式选择多份描述。仅在需要新授权时核对变更并输入 yes。终端和编辑器各自拉取插件。无需再复制脚本、改用户启动配置或为每次启动重新审批。系统命令由发行版提供。基础程序缺失时检查安装提示或菜单，不会自动提权。插件以应用用户的完整权限运行，协议声明不能限制插件自身的文件与网络访问。
@@ -41,7 +41,7 @@ base="$HOME/.local/share/ab-de"
 - 来源发布 `index.json`、其原始字节的分离签名 `index.sig` 及单文件制品。索引包含整数 format 1、Unix 秒 expires、packages。按[组件元数据](../bridges/packages.json)为每项补上制品原始字节的 sha256。协议、字段及方法须与握手一致。组件可单独发布。受管脚本只允许文件名，禁止重定向。制品、索引各限 256 KiB。使用 OpenSSL 3 验签。见[签名源集成测试](../tests/online.py)。
 - 安装器用精确版本解析依赖，记录引用者、源、摘要、命令和安装版本。命令入口限定 /usr/bin，受管启动模板用固定参数和组件文件路径，只在 AB 会话调整 PATH。用户别名、函数和自定义 PATH 可能跳过桥接，缺少握手时禁用关联能力。用户 .bashrc、.vimrc、插件和旧应用目录不被修改。
 - 同版本已安装时校验本地副本并复用。发布更新须修改组件版本和引用它的描述。多方共享的版本有冲突时需一起升级。用 `ab-de --install --remove 定义ID` 移除一份描述。最后一个引用移除后，新代次不再包含该组件。旧代次保留在 versions 供回滚和仍在运行的会话使用，目前不会自动回收。用 `ab-de --install --rollback` 复核并恢复上一代。没有离线分发包或后台更新。
-- 当前代次通过 current 符号链接原子切换。新桌面会话固定使用 current/apps。启动前会复核脚本和入口摘要。组件丢失或损坏时整组停用，保留普通终端。未创建 current 时保留 AB_MANUSCRIPTS 旧目录。首次迁移要把希望保留的其他可信描述一起加入安装。旧专用动作名需要换成 v2 协议声明，不能直接获得执行权。旧会话不会被强制关掉。
+- 当前代次通过 current 符号链接原子切换。新桌面会话固定使用 current/apps。启动前会复核脚本和入口摘要。组件丢失或损坏时整组停用，保留普通终端。未创建 current 时保留 AB_RECIPES 旧目录。首次迁移要把希望保留的其他可信描述一起加入安装。旧专用动作名需要换成 v2 协议声明，不能直接获得执行权。旧会话不会被强制关掉。
 
 ## 协作协议
 
@@ -54,7 +54,7 @@ base="$HOME/.local/share/ab-de"
 
 ## 虚拟应用
 
-[压缩器](../session/manuscripts/80-compressor.abm)选择一个源文件和一档预设。[服务描述](../session/manuscripts/70-ffmpeg.abm)包含完整 CLI 和结果断言。通用 [进程执行器](../session/process.py) 不识别业务名称。生成界面只使用参数、标签和可选提示。文件元数据显示实际大小，不运行缩略图命令。大屏使用分段选项，小屏自动换为选择列表。
+[压缩器](../session/recipes/80-compressor.abr)选择一个源文件和一档预设。[服务描述](../session/recipes/70-ffmpeg.abr)包含完整 CLI 和结果断言。通用 [进程执行器](../session/process.py) 不识别业务名称。生成界面只使用参数、标签和可选提示。文件元数据显示实际大小，不运行缩略图命令。大屏使用分段选项，小屏自动换为选择列表。
 
 ![720 像素表单，离屏 Wayland](compressor.png)
 
@@ -76,7 +76,7 @@ python3 tests/virtual.py ./target/release/ab-de --gtk
 python3 tests/virtual.py ./target/release/ab-de --gtk --no-ui
 ```
 
-第一项需要同级 ab-manuscript 与 PyYAML。其余在 Debian 13 ARM64 上运行，GTK 项需已启动的 Wayland 会话。测试源、HOME、签名密钥、模型、niri、foot 外壳和手柄为隔离测试环境。实际使用 Linux PTY、Bash、Vim、htop、HTTP 下载、OpenSSL、FFmpeg、FFprobe、cp、stat 和 GTK。320 与 720 像素截图来自无头 Sway。没有在掌机验证这一版。
+第一项需要同级 ab-recipe 与 PyYAML。其余在 Debian 13 ARM64 上运行，GTK 项需已启动的 Wayland 会话。测试源、HOME、签名密钥、模型、niri、foot 外壳和手柄为隔离测试环境。实际使用 Linux PTY、Bash、Vim、htop、HTTP 下载、OpenSSL、FFmpeg、FFprobe、cp、stat 和 GTK。320 与 720 像素截图来自无头 Sway。没有在掌机验证这一版。
 
 Mac ARM64 release 基准对八份描述新进程导入五次，中位数约 0.96 ms。100 万次内存动作解析中位数 19.0 ms。示例 Core 上下文 202 字节。模拟速记本静置 0.5 秒时额外状态调用为零。上述数据不含窗口合成、真实手柄时延或模型推理。
 

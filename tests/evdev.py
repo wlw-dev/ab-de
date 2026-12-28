@@ -26,7 +26,7 @@ def wait_for(path):
 def exercise(mapping):
     with TemporaryDirectory(dir="/tmp") as tmp:
         home = Path(tmp)
-        shutil.copy(ROOT / "session/launcher.abm", home)
+        shutil.copy(ROOT / "session/launcher.abr", home)
         (home / "launcher.py").write_text("""
 import os, sys
 from pathlib import Path
@@ -42,7 +42,7 @@ sys.stdin.read()
         keys = {key: int(code) for code, key in (row.split() for row in mapping.splitlines())}
         fifo = home / "input"
         os.mkfifo(fifo)
-        env = dict(os.environ, AB_DE_HOME=tmp, AB_MANUSCRIPTS=str(home / "apps"),
+        env = dict(os.environ, AB_DE_HOME=tmp, AB_RECIPES=str(home / "apps"),
                    NIRI_SOCKET=str(home / "ipc"), AB_INPUT_MAP=str(table),
                    AB_INPUT_DEVICE=str(fifo))
         with socket.socket(socket.AF_UNIX) as sock, open(fifo, "r+b", buffering=0) as pad:

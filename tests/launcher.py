@@ -14,9 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 BIN = Path(sys.argv[1]).resolve()
 with TemporaryDirectory(dir="/tmp") as tmp:
     folder = Path(tmp)
-    apps = folder / "manuscripts"
+    apps = folder / "recipes"
     apps.mkdir()
-    shutil.copy(ROOT / "session/launcher.abm", folder)
+    shutil.copy(ROOT / "session/launcher.abr", folder)
     (folder / "launcher.py").write_text("""
 import json, sys
 items=json.loads(sys.stdin.readline())
@@ -35,7 +35,8 @@ bindings: []
 ---
 """
     (apps / "legacy.profile").write_text(source.replace("id: demo", "id: legacy"))
-    (apps / "demo.abm").write_text(source)
+    (apps / "demo.abr").write_text(source)
+    (apps / "old.abm").write_text(source)
     cmd = folder / "truecmd"
     cmd.write_text(
         '#!/bin/sh\ntest "$#" = 1 || exit 2\nprintf "%s" "$1" > "$AB_DE_HOME/result"\n'
@@ -44,7 +45,7 @@ bindings: []
     env = dict(
         os.environ,
         AB_DE_HOME=tmp,
-        AB_MANUSCRIPTS=str(apps),
+        AB_RECIPES=str(apps),
         NIRI_SOCKET=str(folder / "ipc"),
         PATH=tmp + ":" + os.environ["PATH"],
     )
@@ -74,4 +75,4 @@ bindings: []
             finally:
                 if p.poll() is None:
                     p.kill()
-print("通过 .abm 发现、Menu 应用内 A、独立参数启动、会话断开退出")
+print("通过 .abr 发现、Menu 应用内 A、独立参数启动、会话断开退出")

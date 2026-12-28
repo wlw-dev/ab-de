@@ -41,7 +41,7 @@ sequenceDiagram
 
 | 输入 | 宿主职责 |
 |---|---|
-| Menu | 开关 Manuscript 应用启动器。列表由专用目录里的 launch 条目生成。只在启动器聚焦时，A 打开选中项，B 取消 |
+| Menu | 开关 Recipe 应用启动器。列表由专用目录里的 launch 条目生成。只在启动器聚焦时，A 打开选中项，B 取消 |
 | LB / RB | 切换到左侧 / 右侧应用，到边界停住 |
 | LT | 按住进入第二层并打开轮盘，松开退出 |
 | RT | 按下收音，松开由全局助手判断目标。听写只产生文本，不附加回车 |
@@ -58,13 +58,13 @@ Start 和 Select 留空。方向键、A/B/X/Y 和可选的左右摇杆按键 L3/
 
 ### 移动端
 
-可复用 Manuscript、动作 ID、语言意图和轮盘交互。Linux 宿主适配 niri、终端及发行版包管理。Android 宿主作为 Launcher，通过系统 Intent 或应用公开能力协作，终端工具另由自带运行环境或远端提供。按设备能力决定入口是否可用，不能从 Linux 内核推导应用权限。参考 [Android 主屏入口](https://developer.android.com/reference/android/content/Intent#CATEGORY_HOME) 和 [应用沙箱](https://source.android.com/docs/security/app-sandbox)。
+可复用 Recipe、动作 ID、语言意图和轮盘交互。Linux 宿主适配 niri、终端及发行版包管理。Android 宿主作为 Launcher，通过系统 Intent 或应用公开能力协作，终端工具另由自带运行环境或远端提供。按设备能力决定入口是否可用，不能从 Linux 内核推导应用权限。参考 [Android 主屏入口](https://developer.android.com/reference/android/content/Intent#CATEGORY_HOME) 和 [应用沙箱](https://source.android.com/docs/security/app-sandbox)。
 
 ## 终端容器与前台应用
 
 foot 承载 TUI，niri 跟踪窗口。终端适配器跟踪会话、前台程序和可核实的应用状态。进入 top 后，A 键不应继续提交 Bash 命令；退出时恢复 Bash，切到另一个终端不会带走原会话状态。CLI 通过能力索引按需发现，GUI 应用同样可以声明动作。
 
-个人 Manuscript 可将 A 定义成应用本身没有的动作。参考例子中 Bash 提交 top，Vim 的普通模式运行磁盘上的当前 Python 文件。手柄按键和 Agent 引用同一个动作名，权限分别核对。实际操作前需要确认目标会话仍有效。
+个人 Recipe 可将 A 定义成应用本身没有的动作。参考例子中 Bash 提交 top，Vim 的普通模式运行磁盘上的当前 Python 文件。手柄按键和 Agent 引用同一个动作名，权限分别核对。实际操作前需要确认目标会话仍有效。
 
 ## 什么可以共享
 

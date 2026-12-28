@@ -33,7 +33,7 @@ def walk(node):
 
 
 def approved():
-    # 授权来自宿主独立文件。来源目录不能通过增加一个 .abm 自行获得执行权。
+    # 授权来自宿主独立文件。来源目录不能通过增加一个 .abr 自行获得执行权。
     root = Path(os.environ["AB_DE_HOME"])
     path = (
         root / "current" if (root / "current").is_symlink() else root

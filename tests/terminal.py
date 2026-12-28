@@ -37,7 +37,7 @@ def put(path, text):
 with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
     home = Path(tmp)
     apps = home / "apps"
-    shutil.copytree(ROOT / "session/manuscripts", apps)
+    shutil.copytree(ROOT / "session/recipes", apps)
     from online import install, repository
 
     scenario = os.environ.get("CASE", "chain")
@@ -61,26 +61,26 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
                 )
             ],
         ) as (source, _, _):
-            install(BIN, home, ROOT / "tests/alternate.abm", "--source", source)
+            install(BIN, home, ROOT / "tests/alternate.abr", "--source", source)
     elif scenario == "monitor":
         shutil.copy(ROOT / "session/install.py", home)
-        install(BIN, home, apps / "20-monitor.abm")
+        install(BIN, home, apps / "20-monitor.abr")
     else:
         with repository(home) as (source, _, _):
             if scenario == "direct":
-                install(BIN, home, apps / "50-vim.abm", "--source", source)
+                install(BIN, home, apps / "50-vim.abr", "--source", source)
             else:
-                shell = apps / "10-terminal.abm"
+                shell = apps / "10-terminal.abr"
                 if scenario == "changed":
                     shell.write_text(
                         shell.read_text().replace("program: vim", "program: htop")
                     )
                 install(BIN, home, shell, "--source", source)
-                install(BIN, home, apps / "50-vim.abm")
-                install(BIN, home, apps / "20-monitor.abm")
+                install(BIN, home, apps / "50-vim.abr")
+                install(BIN, home, apps / "20-monitor.abr")
     if scenario == "missing":
         (home / "current/code/org.ab.readline").unlink()
-    shutil.copy(ROOT / "session/launcher.abm", home)
+    shutil.copy(ROOT / "session/launcher.abr", home)
     (home / ".bashrc").write_text("export TEST_CONFIG=preserved\n")
 
     # 光标与内容只由测试用 Vim 配置记录，生产通道不传文档内容。
@@ -160,7 +160,7 @@ with open('input','wb',buffering=0) as f:
     env = dict(
         os.environ,
         AB_DE_HOME=tmp,
-        AB_MANUSCRIPTS=str(apps),
+        AB_RECIPES=str(apps),
         HOME=tmp,
         NIRI_SOCKET=str(home / "ipc"),
         TERM="xterm-256color",

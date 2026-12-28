@@ -38,7 +38,7 @@ with TemporaryDirectory(dir="/tmp") as tmp:
     log = folder / "log"
     apps = folder / "apps"
     apps.mkdir()
-    (apps / "window.abm").write_text("""---
+    (apps / "window.abr").write_text("""---
 version: 1
 id: example
 kind: gui
@@ -50,7 +50,7 @@ bindings:
 - {trigger: {kind: press, key: B}, action: close}
 ---
 """)
-    shutil.copy(ROOT / "session/launcher.abm", folder)
+    shutil.copy(ROOT / "session/launcher.abr", folder)
     (folder / "launcher.py").write_text("""
 import os, sys
 from pathlib import Path
@@ -65,7 +65,7 @@ with log.open('a') as f:
     print('closed', file=f, flush=True)
 """)
     env = dict(os.environ, AB_DE_HOME=tmp, NIRI_SOCKET=str(folder / "ipc"),
-               AB_MANUSCRIPTS=str(apps))
+               AB_RECIPES=str(apps))
     with socket.socket(socket.AF_UNIX) as sock:
         sock.bind(env["NIRI_SOCKET"])
         sock.listen()

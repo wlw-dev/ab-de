@@ -10,14 +10,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "session"))
-sys.path.insert(1, str(ROOT.parent / "ab-manuscript"))
-from ab_manuscript import Manuscript  # noqa: E402
+sys.path.insert(1, str(ROOT.parent / "ab-recipe"))
+from ab_recipe import Recipe  # noqa: E402
 from capability import Catalog  # noqa: E402
 from capabilities import Broker, Target, Reading, Delivery  # noqa: E402
 from forms import controls  # noqa: E402
 
-SAMPLE = ROOT.parent / "ab-manuscript/examples/v2/audio.abm"
-AUDIO = Catalog([Manuscript(SAMPLE)]).template("audio", "set_volume", True)
+SAMPLE = ROOT.parent / "ab-recipe/examples/v2/audio.abr"
+AUDIO = Catalog([Recipe(SAMPLE)]).template("audio", "set_volume", True)
 LOCAL = Target("local", "s", "audio", "default", 1)
 REMOTE = Target("remote", "s", "audio", "default", 1, True)
 
@@ -81,13 +81,13 @@ class TestHost(unittest.TestCase):
 
     def test_two_definitions_same_adapter(self):
         with tempfile.TemporaryDirectory() as tmp:
-            other = Path(tmp) / "second.abm"
+            other = Path(tmp) / "second.abr"
             other.write_text(
                 SAMPLE.read_text()
                 .replace("id: audio", "id: headphones")
                 .replace("设置音量", "耳机音量")
             )
-            catalog = Catalog([Manuscript(SAMPLE), Manuscript(other)])
+            catalog = Catalog([Recipe(SAMPLE), Recipe(other)])
             for definition, volume in [("audio", 28), ("headphones", 61)]:
                 node = catalog.template(definition, "set_volume", True)
                 device = Target("local", "s", definition, "port", 1)

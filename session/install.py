@@ -167,6 +167,7 @@ def apply(args):
                 "旧组件已变化",
             )
         for name, entry in policy["apps"].items():
+            check(Path(entry["file"]).suffix == ".abr", "只能回滚到 .abr 版本")
             check(
                 sha((dest / "apps" / entry["file"]).read_bytes()) == entry["digest"],
                 "旧描述已变化",
@@ -191,11 +192,11 @@ def apply(args):
         incoming = {}
         for path in args.files:
             check(
-                path.suffix == ".abm"
+                path.suffix == ".abr"
                 and path.is_file()
                 and path.stat().st_size <= 65536
                 and re.fullmatch(NAME, path.name),
-                "需要普通 .abm 文件",
+                "需要普通 .abr 文件",
             )
             data = path.read_bytes()
             info = inspect(path)
