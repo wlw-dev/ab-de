@@ -17,10 +17,20 @@ AB DE 只接收逻辑按键。Linux 64 位宿主可读取系统指定的 evdev �
 | Menu | 打开或收起启动器。打开时重新扫描应用目录 |
 | LB / RB | 关闭浮层并向左 / 右聚焦一列 |
 | LT | 按住查找 fn 层绑定，未定义时留空 |
-| RT | 全局预留。当前会话未接入录音和 Agent |
+| RT | 按住说话，松开后由豆包转写，DeepSeek 结合当前应用理解请求 |
+| LT + RT | 按住 LT 再按 RT，松开 RT 后仅由豆包听写 |
 | 方向键、A/B/X/Y、L3/R3 | 由当前应用的 Manuscript 决定。Start、Select 留空 |
 
 启动器的 [独立 Manuscript](session/launcher.abm) 定义上、下、A 打开、B 取消。进入 Bash 后 A 和 B 均为空。文件管理器定义 A 打开、B 返回上级目录。
+
+### 系统设置与语音
+
+从启动器打开「系统设置」，也可以在会话内执行 `ab-de --settings`。方向键上下移动，A 操作，B 关闭。用键盘输入豆包语音和 DeepSeek 的 API Key，保存后下一次按 RT 即生效。已配置的值不回显，留空保留，勾选「移除」再保存可删除。配置文件位于 `$XDG_CONFIG_HOME/ab-de/voice.json`，默认 `~/.config/ab-de/voice.json`。这是用户私有的明文文件（0600），同一用户的其他进程仍可读取，不要分享或提交。可只配豆包用于听写。
+
+- 需要 Python 3.11+、websockets 15+、PipeWire 的 pw-dump 和 pw-record，以及可用的默认录音输入。不会录制扬声器回放。没有麦克风、密钥或网络时仍可手动使用桌面。
+- 按下 RT 时固定目标与模式，出现「正在听」后说话，30 秒内松开。录音中按 B 取消不会上传。松开后音频交给[豆包语音](https://docs.volcengine.com/docs/doubao-voice/unidirectional-streaming-automatic-speech-recognition-websocket?lang=zh)，普通 RT 还会把转写、当前公开上下文和提到的启动候选交给 [DeepSeek](https://api-docs.deepseek.com/)。两家服务可能计费，已发出的请求不能撤回。不要说出密钥或敏感内容。
+- 助手可回答问题、提出打开已安装的应用、切换已公开的 Vim 模式或生成一行待输入文字。可说「打开系统监视器」。没有匹配的描述时仍能问答或请求打开应用。模型不会直接执行命令。
+- 听写支持默认 Bash、Vim 插入模式与示例文本编辑器。两条路径都在浮层显示建议，A 确认、B 取消，不自动提交。切窗会取消待处理请求。文本编辑器使用 wtype，交付前请确认光标位置，GUI 内部光标变化无法由窗口管理器可靠识别。
 
 ### 在同一个 foot 窗口操作 Bash、Vim 和 htop
 
@@ -31,13 +41,13 @@ AB DE 只接收逻辑按键。Linux 64 位宿主可读取系统指定的 evdev �
 | Vim 插入模式 | B 回到普通模式。方向键不输入 hjkl。其他模式或状态未知时停用这些动作 |
 | htop | 方向键导航。B 在 Bash 内发送 F10，单独从启动器打开时按窗口 ID 关闭 |
 
-在 AB 的默认交互式 Bash 中也可用键盘运行 `vim` 和 `htop`。切换应用或焦点后，下一次按键和上下文查询自动使用新描述。无须网络或模型。默认 Bash 的会话脚本先加载个人 `~/.bashrc`，再为 Readline 绑定 F5 / F6，并在没有同名别名或函数时接入 vim。不会写入用户的 Shell 或 Vim 配置。现有 F5 / F6 绑定在这个会话内会被覆盖。直接运行未加载适配脚本的 Vim 时只识别身份，模式动作不可用。
+在 AB 的默认交互式 Bash 中也可用键盘运行 `vim` 和 `htop`。切换应用或焦点后，下一次按键和上下文查询自动使用新描述。无须网络或模型。默认 Bash 的会话脚本先加载个人 `~/.bashrc`，再为 Readline 绑定 F5 / F6 / F7，并在没有同名别名或函数时接入 vim。不会写入用户的 Shell 或 Vim 配置。现有 F5 / F6 / F7 绑定在这个会话内会被覆盖。直接运行未加载适配脚本的 Vim 时只识别身份，模式动作不可用。
 
-在带有本次 `NIRI_SOCKET` 的终端运行 `ab-de --context`，可以查看焦点应用的最小公开上下文。缺少匹配时返回 `null`。查询只读，不提供动作执行权限。应用目录和输入键表不会发给模型。
+在带有本次 `NIRI_SOCKET` 的终端运行 `ab-de --context`，可以查看焦点应用的最小公开上下文。缺少匹配时返回 `null`。查询只读，不提供动作执行权限。不发送完整应用目录、执行参数或输入键表。
 
 ### 从 Manuscript 启动应用
 
-将可信的独立 [AB Manuscript](https://github.com/wlw-dev/ab-manuscript) 放入 `~/.local/share/ab/manuscripts/`，按 Menu 刷新。可以用 `AB_MANUSCRIPTS` 覆盖目录。只扫描顶层普通文件，按文件名排序。含 launch 的条目进入启动器，隐藏文件、软链接和纯能力描述不列入。重复 ID 停用。参见 [五个完整示例](session/manuscripts)。
+将可信的独立 [AB Manuscript](https://github.com/wlw-dev/ab-manuscript) 放入 `~/.local/share/ab/manuscripts/`，按 Menu 刷新。可以用 `AB_MANUSCRIPTS` 覆盖目录。只扫描顶层普通文件，按文件名排序。含 launch 的条目进入启动器，隐藏文件、软链接和纯能力描述不列入。重复 ID 停用。参见 [六个完整示例](session/manuscripts)。
 
 ```yaml
 ---
@@ -53,7 +63,7 @@ bindings:
 ---
 ```
 
-只加入自己审核过的文件。启动参数由当前用户执行。此版本不会自动安装软件，缺少命令会在菜单提示。TUI 和 CLI 通过 foot 分别启动，GUI 直接启动。只支持有限的按键转发，未校验的模式条件不会生效。本地终端按前台程序匹配，不能识别 SSH 内的远端进程或确认所有按键已被应用消费。当前不提供录音、指针模式、自动生成 Manuscript 或开机接管。
+只加入自己审核过的文件。启动参数由当前用户执行。此版本不会自动安装软件，缺少命令会在菜单提示。TUI 和 CLI 通过 foot 分别启动，GUI 直接启动。只支持有限的按键转发，未校验的模式条件不会生效。本地终端按前台程序匹配，不能识别 SSH 内的远端进程或确认所有按键已被应用消费。当前不提供指针模式、自动生成 Manuscript 或开机接管。
 
 ### 构建与运行
 
@@ -68,17 +78,19 @@ cargo build --locked --release
 python3 tests/launcher.py target/release/ab-de
 python3 tests/evdev.py target/release/ab-de
 python3 tests/workspaces.py target/release/ab-de
+python3 tests/voice.py
 base="$HOME/.local/share/ab-de"
 apps="$HOME/.local/share/ab/manuscripts"
 mkdir -p "$base/bin" "$apps"
 install -m755 target/release/ab-de "$base/bin/"
 install -m755 session/start "$base/"
 install -m644 session/config.kdl session/launcher.py session/launcher.abm session/bash.rc session/vim.vim "$base/"
+install -m644 session/providers.py session/settings.py session/voice.py "$base/"
 cp -n session/manuscripts/*.abm "$apps/"
 niri validate -c "$base/config.kdl"
 ```
 
-升级旧安装时，先备份应用目录，合并默认的 `10-terminal.abm`、`20-monitor.abm` 和新增的 `50-vim.abm`。`cp -n` 会保留现有文件。旧的 window.close 只能关独立窗口，不能用于退出 Bash 内的 htop。更新二进制与适配脚本后重新启动会话并打开新终端，旧终端不会补注册。
+本次升级需同步更新二进制、bash.rc、vim.vim、三个语音设置脚本并加入 `60-settings.abm`。没有语音配置时保留手动操作。升级旧安装时，先备份应用目录，合并默认的 `10-terminal.abm`、`20-monitor.abm` 和新增的 `50-vim.abm`。`cp -n` 会保留现有文件。旧的 window.close 只能关独立窗口，不能用于退出 Bash 内的 htop。更新二进制与适配脚本后重新启动会话并打开新终端，旧终端不会补注册。
 
 在本地活动文本终端运行 `~/.local/share/ab-de/start`。启动时若工作区已有窗口，直接保留当前工作。外接键盘可按 Mod+Shift+E 退出会话。退出会关闭当前会话的窗口，请先保存工作。默认启动目标不变。若自行编译 niri，可以把二进制放到 `$base/bin/`。掌机测试使用官方 v26.04 源码和锁定依赖，在 Debian 13 ARM64 构建容器运行 `cargo build --release --locked --no-default-features --bin niri`。
 

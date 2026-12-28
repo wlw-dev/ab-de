@@ -100,6 +100,12 @@ pub fn subscribe(mut session: UnixStream, tx: Sender<Event>) -> io::Result<()> {
                 Ok(_) => {}
             }
             // 标题、窗口布局和指针等无关变化无需构造 JSON 对象。
+            if line.contains("\"WindowFocusChanged\"") {
+                if tx.send(Event::FocusChanged).is_err() {
+                    return;
+                }
+                continue;
+            }
             if !line.contains("\"Workspace") {
                 continue;
             }

@@ -13,7 +13,7 @@ use std::{
     process::Command,
     sync::mpsc::Sender,
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +101,7 @@ impl Session {
 pub struct Terminals {
     socket: PathBuf,
     sessions: BTreeMap<u32, Session>,
+    pending: Option<(Process, Instant, String)>,
 }
 
 fn address() -> io::Result<PathBuf> {
@@ -108,6 +109,17 @@ fn address() -> io::Result<PathBuf> {
         env::var_os("NIRI_SOCKET").ok_or_else(|| io::Error::other("缺少 NIRI_SOCKET"))?;
     path.push(".ab");
     Ok(path.into())
+}
+
+/// 仅由 Readline 的固定绑定调用。不从命令行或环境传递语音文本。
+pub fn read_text() -> io::Result<()> {
+    let mut stream = UnixStream::connect(address()?)?;
+    stream.set_read_timeout(Some(Duration::from_secs(1)))?;
+    stream.write_all(b"T")?;
+    let mut text = String::new();
+    stream.read_to_string(&mut text)?;
+    print!("{text}");
+    Ok(())
 }
 
 pub fn context() -> io::Result<()> {
@@ -189,6 +201,7 @@ impl Terminals {
         Ok(Self {
             socket,
             sessions: BTreeMap::new(),
+            pending: None,
         })
     }
 
@@ -222,6 +235,17 @@ impl Terminals {
             return Ok(None);
         };
         match tag[0] {
+            b'T' => {
+                if let Some((process, time, text)) = self.pending.take()
+                    && time.elapsed() < Duration::from_secs(1)
+                    && s.session == process.pid
+                    && s.group == process.pid
+                    && s.foreground == process.pid
+                    && stat(process.pid).is_some_and(|p| p.process == process)
+                {
+                    stream.write_all(text.as_bytes())?;
+                }
+            }
             b'R' | b'B' if s.session == s.process.pid && s.tty != 0 => {
                 if let Some(session) = self.sessions.get_mut(&s.parent)
                     && session.root.is_none()
@@ -243,6 +267,19 @@ impl Terminals {
             _ => {}
         }
         Ok(None)
+    }
+
+    pub fn read_line(&mut self, target: &Target, text: &str) -> io::Result<()> {
+        self.pending = Some((target.process, Instant::now(), text.to_owned()));
+        if Command::new("wtype")
+            .args(["-k", "F7"])
+            .status()
+            .is_ok_and(|s| s.success())
+        {
+            return Ok(());
+        }
+        self.pending = None;
+        Err(io::Error::other("无法请求 Readline 输入"))
     }
 
     pub fn owns(&self, window: &Value) -> bool {

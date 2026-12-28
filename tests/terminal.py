@@ -51,6 +51,20 @@ import json,sys
 assert json.loads(sys.stdin.readline())[0]['cmd']=='bash'
 if sys.stdin.readline().strip()=='open':print(0)
 """)
+    (home / "bin").mkdir()
+    (home / "bin/ab-de").symlink_to(BIN)
+    put(home / "voice.py", """
+import json, sys
+from pathlib import Path
+spec = json.loads(sys.stdin.readline())
+assert 'bindings' not in str(spec)
+Path('mode').write_text('agent' if spec['agent'] else 'dictate')
+if sys.stdin.readline().strip() == 'release' and sys.stdin.readline().strip() == 'accept':
+    print(json.dumps({'kind':'text','value':'语音'}),flush=True)
+    Path('reply').write_text(sys.stdin.readline().strip())
+else:
+    Path('cancelled').touch()
+""")
     put(home / "foot", """
 import os,pty,sys,select
 pid,fd=pty.fork()
@@ -71,7 +85,7 @@ os.waitpid(pid,0)
     put(home / "wtype", r"""
 import sys
 with open('input','wb',buffering=0) as f:
-    f.write({'F5':b'\x1b[15~','F6':b'\x1b[17~','F10':b'\x1b[21~'}[sys.argv[-1]])
+    f.write({'F5':b'\x1b[15~','F6':b'\x1b[17~','F7':b'\x1b[18~','F10':b'\x1b[21~'}[sys.argv[-1]])
 """)
     os.mkfifo(home / "input")
     env = dict(os.environ, AB_DE_HOME=tmp, AB_MANUSCRIPTS=str(apps), HOME=tmp,
@@ -124,6 +138,23 @@ with open('input','wb',buffering=0) as f:
                 window["pid"] = int(owner.read_text())
                 expect("terminal")
                 time.sleep(0.3)
+                # 切换 LT 不能改变已锁定的路径。切走再回到原窗口也会取消。
+                key("RT")
+                key("LT")
+                assert (home / "mode").read_text() == "agent"
+                events.sendall(b'{"WindowFocusChanged":{"id":2}}\n{"WindowFocusChanged":{"id":1}}\n')
+                wait((home / "cancelled").exists, "切窗未取消")
+                key("-RT")
+                tty.write(b"echo prefix")
+                key("RT")
+                key("-LT")
+                key("-RT")
+                assert (home / "mode").read_text() == "dictate"
+                key("A")
+                wait(lambda: (home / "reply").read_text()=="done", "听写未交付")
+                tty.write(b"suffix > written\r")
+                wait((home / "written").exists, "意外提交了听写内容")
+                assert (home / "written").read_text() == "prefix语音suffix\n"
                 tty.write(b"echo keep > kept")
                 key("X")
                 key("Y")
@@ -152,13 +183,18 @@ with open('input','wb',buffering=0) as f:
                 expect("vim", "normal")
                 assert cursor.read_text().splitlines()[-1]=="efgh"
                 key("A")
+                key("LT")
+                key("RT")
+                key("-LT")
+                key("-RT")
+                key("A")
                 tty.write(b"Z")
                 key("B")
                 key("LT")
                 key("B")
                 key("-LT")
                 expect("vim","normal")
-                assert "Z" in cursor.read_text()
+                assert "语音Z" in cursor.read_text()
                 tty.write(b":q!\r")  # 只退出此临时测试缓冲区。
                 expect("terminal")
                 tty.write(b"sleep 1\r")

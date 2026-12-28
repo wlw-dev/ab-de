@@ -9,6 +9,11 @@ function! s:handle(channel, request) abort
     call ch_sendraw(a:channel, state . "\n")
   elseif m ==# 'n' && index(['h','j','k','l','i'], a:request) >= 0
     call feedkeys(a:request, 'in')
+  elseif m ==# 'i' && stridx(a:request, 'text:') == 0
+    let text = strpart(a:request, 5)
+    if text !~# '[[:cntrl:]]'
+      call feedkeys(text, 'in')
+    endif
   elseif m ==# 'i' && a:request ==# 'Escape'
     call feedkeys("\<Esc>", 'in')
   elseif m ==# 'n' && a:request ==# 'quit' && !&modified

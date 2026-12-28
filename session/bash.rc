@@ -17,3 +17,13 @@ __ab_monitor() {
 }
 bind -x '"\e[15~":__ab_editor'
 bind -x '"\e[17~":__ab_monitor'
+
+# Readline 的光标位置以字节计。只插入文本，绝不模拟提交或执行。
+__ab_insert_text() {
+    local text LC_ALL=C
+    text=$("$AB_DE_HOME/bin/ab-de" --readline) || return
+    [[ -n $text ]] || return
+    READLINE_LINE="${READLINE_LINE:0:READLINE_POINT}$text${READLINE_LINE:READLINE_POINT}"
+    READLINE_POINT=$((READLINE_POINT + ${#text}))
+}
+bind -x '"\e[18~":__ab_insert_text'

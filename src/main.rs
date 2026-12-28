@@ -1,6 +1,7 @@
 //! Linux 掌机宿主。输入事件阻塞读取，不轮询焦点。首次加载和打开启动器时刷新应用目录。
 mod input;
 mod terminal;
+mod voice;
 mod workspace;
 use ab_core::{Catalog, Manuscript, Route, route};
 use serde_json::{Value, json};
@@ -17,6 +18,9 @@ use std::{
 
 enum Event {
     Connection(UnixStream),
+    Confirmed(u64, Value),
+    VoiceClosed(u64),
+    FocusChanged,
     Exited(u32),
     Workspace(Option<workspace::Focus>),
     Key(String, bool),
@@ -251,6 +255,14 @@ fn main() -> io::Result<()> {
     {
         Some("--terminal") => return terminal::exec(),
         Some("--context") => return terminal::context(),
+        Some("--readline") => return terminal::read_text(),
+        Some("--settings") => {
+            use std::os::unix::process::CommandExt;
+            let home = PathBuf::from(
+                env::var_os("AB_DE_HOME").ok_or_else(|| io::Error::other("缺少 AB_DE_HOME"))?,
+            );
+            return Err(Command::new("python3").arg(home.join("settings.py")).exec());
+        }
         _ => {}
     }
     let home = PathBuf::from(env::var_os("AB_DE_HOME").expect("AB_DE_HOME"));
@@ -272,9 +284,38 @@ fn main() -> io::Result<()> {
     let mut popup: Option<ChildStdin> = None;
     let mut epoch = 0;
     let mut layer = false;
+    let mut voice: Option<voice::Voice> = None;
+    let mut voice_id = 0;
+    let mut held = false;
     for event in rx {
         let (key, down) = match event {
             Event::Stop => break,
+            Event::FocusChanged => {
+                // 即使用户切走后又切回来，也不交付上一次的语音结果。
+                voice.take();
+                continue;
+            }
+            Event::VoiceClosed(id) => {
+                if id == voice_id {
+                    voice.take();
+                }
+                continue;
+            }
+            Event::Confirmed(id, plan) => {
+                if let Some(v) = voice.as_mut().filter(|v| v.id == id) {
+                    let ok = v
+                        .apply(&plan, &catalog, &mut terminals, popup.is_some(), tx.clone())
+                        .is_ok();
+                    v.report(ok);
+                    if ok {
+                        if plan["kind"] == "open" {
+                            popup.take();
+                        }
+                        voice.take();
+                    }
+                }
+                continue;
+            }
             Event::Exited(pid) => {
                 terminals.remove(pid);
                 continue;
@@ -295,6 +336,7 @@ fn main() -> io::Result<()> {
                 continue;
             }
             Event::Workspace(focus) => {
+                voice.take();
                 // 跨工作区的旧选择失效。最后一个窗口关闭时仅打开一次，允许用户主动收起。
                 popup.take();
                 let show = focus.is_some_and(|ws| ws.empty);
@@ -308,6 +350,9 @@ fn main() -> io::Result<()> {
                 ("MENU".into(), true)
             }
             Event::Choice(n, item) => {
+                if n == epoch && popup.is_some() {
+                    voice.take();
+                }
                 if n == epoch
                     && popup.take().is_some()
                     && let Some(app) = item.and_then(|i| catalog.apps.get(i))
@@ -323,11 +368,51 @@ fn main() -> io::Result<()> {
             layer = down;
             continue;
         }
+        if key == "RT" {
+            if down == held {
+                continue;
+            }
+            held = down;
+            if !down {
+                if let Some(v) = &mut voice {
+                    v.release();
+                }
+                continue;
+            }
+        }
         if !down {
             continue;
         }
         let result: io::Result<()> = (|| {
+            if let Some(v) = &mut voice {
+                match key.as_str() {
+                    "A" => {
+                        v.accept();
+                        return Ok(());
+                    }
+                    "B" => {
+                        voice.take();
+                        return Ok(());
+                    }
+                    "MENU" | "LB" | "RB" | "RT" => {
+                        voice.take();
+                    }
+                    _ => return Ok(()),
+                }
+            }
             match route(&key, layer) {
+                mode @ (Route::Agent | Route::Dictate) => {
+                    voice_id += 1;
+                    voice = Some(voice::Voice::start(
+                        &home,
+                        &catalog,
+                        &mut terminals,
+                        popup.is_some(),
+                        matches!(mode, Route::Agent),
+                        voice_id,
+                        tx.clone(),
+                    )?);
+                }
                 Route::Launcher => {
                     if popup.is_some() {
                         popup.take();
@@ -377,7 +462,7 @@ mod tests {
     fn directory_and_buttons() {
         let catalog = Catalog::scan(Path::new("session/manuscripts")).unwrap();
         assert!(catalog.skipped.is_empty());
-        assert_eq!(catalog.apps.len(), 5);
+        assert_eq!(catalog.apps.len(), 6);
         let shell = &catalog.apps[0];
         for key in ["A", "B", "MENU"] {
             assert!(shell.resolve(key, &json!({})).is_none())

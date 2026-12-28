@@ -1,0 +1,18 @@
+---
+version: 1
+id: settings
+kind: gui
+match: [ab-settings]
+launch: {title: 系统设置, argv: [ab-de, --settings], requires: [ab-de, python3]}
+actions:
+  up: {label: 上一项, when: {}, run: {type: key, key: Up}}
+  down: {label: 下一项, when: {}, run: {type: key, key: Down}}
+  select: {label: 操作, when: {}, run: {type: key, key: Return}}
+  close: {label: 关闭, when: {}, run: {type: key, key: Escape}}
+bindings:
+  - {trigger: {kind: press, key: UP}, action: up}
+  - {trigger: {kind: press, key: DOWN}, action: down}
+  - {trigger: {kind: press, key: A}, action: select}
+  - {trigger: {kind: press, key: B}, action: close}
+---
+本机语音服务设置。不得读取或填写凭据。
