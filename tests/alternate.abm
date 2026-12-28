@@ -1,0 +1,26 @@
+---
+version: 2
+revision: 1
+id: notebook
+kind: application
+interface: tui
+match: [python3.11, python3.12, python3.13, python3.14]
+launch: {title: 速记本, argv: [python3], requires: [python3]}
+bridges:
+  - {id: test.note, version: 1.0.0, protocol: ab.bridge@1, capabilities: [state.get, input.key, input.text]}
+state:
+  stage: {type: enum, values: [idle, editing], agent: true, provider: ab.bridge@1, field: phase}
+actions:
+  compose:
+    label: 开始速记
+    when: {stage: idle}
+    agent: true
+    run: {type: call, executor: ab.bridge@1, method: input.key, key: StartWriting}
+    verify: {field: stage, equals: editing, timeout_ms: 150}
+  write:
+    label: 记录
+    implements: text.insert
+    when: {stage: editing}
+    run: {type: call, executor: ab.bridge@1, method: input.text}
+bindings: []
+---

@@ -66,7 +66,7 @@ def draw():
             style.remove_class("selected")
     missing = items[position]["missing"] if items else []
     help_text.set_text(
-        "缺少  " + ", ".join(missing) if missing else "↑ ↓ 选择      A 打开      B 返回"
+        "待安装  " + ", ".join(missing) if missing else "↑ ↓ 选择      A 打开      B 返回"
     )
 
 

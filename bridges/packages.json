@@ -1,0 +1,41 @@
+[
+  {
+    "id": "org.ab.readline",
+    "version": "1.0.0",
+    "protocol": "ab.bridge@1",
+    "program": "bash",
+    "file": "bash.rc",
+    "transport": "pull",
+    "args": [
+      "--rcfile",
+      "{file}"
+    ],
+    "fields": [],
+    "capabilities": [
+      "terminal.exec",
+      "input.text"
+    ]
+  },
+  {
+    "id": "org.ab.vim",
+    "version": "1.0.0",
+    "protocol": "ab.bridge@1",
+    "program": "vim",
+    "file": "vim.vim",
+    "transport": "rpc",
+    "args": [
+      "--cmd",
+      "execute \"source \" . fnameescape($AB_BRIDGE_FILE)"
+    ],
+    "fields": [
+      "mode",
+      "modified"
+    ],
+    "capabilities": [
+      "state.get",
+      "input.key",
+      "input.text",
+      "app.close"
+    ]
+  }
+]

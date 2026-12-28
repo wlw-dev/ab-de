@@ -1,29 +1,32 @@
 ---
-version: 1
+version: 2
+revision: 1
+kind: application
 id: editor
-kind: gui
+interface: gui
 match: [mousepad, org.xfce.mousepad, Mousepad]
 launch:
   title: 文本编辑器
   argv: [mousepad]
   requires: [mousepad]
 actions:
+  dictate: {label: 插入文字, implements: text.insert, run: {type: call, executor: wayland@1, method: input.text}}
   input.up:
     label: 向上
     when: {}
-    run: {type: key, key: Up}
+    run: {type: call, executor: wayland@1, method: input.key, key: Up}
   input.down:
     label: 向下
     when: {}
-    run: {type: key, key: Down}
+    run: {type: call, executor: wayland@1, method: input.key, key: Down}
   input.left:
     label: 向左
     when: {}
-    run: {type: key, key: Left}
+    run: {type: call, executor: wayland@1, method: input.key, key: Left}
   input.right:
     label: 向右
     when: {}
-    run: {type: key, key: Right}
+    run: {type: call, executor: wayland@1, method: input.key, key: Right}
 bindings:
 - trigger: {kind: press, key: UP}
   action: input.up

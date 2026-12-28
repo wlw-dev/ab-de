@@ -1,5 +1,5 @@
-//! 按下 RT 固定模式与目标。短命子进程负责录音、网络和确认浮层，不持有执行通道。
-use super::{Event, application, focused, launch, missing, terminal};
+//! 语音与文字共用焦点快照和确认浮层。助手进程不持有执行通道。
+use super::{Event, application, assistant::Client, focused, launch, missing, terminal};
 use ab_core::Catalog;
 use serde_json::{Value, json};
 use std::{
@@ -19,16 +19,20 @@ struct Snapshot {
 }
 
 fn stale() -> io::Error {
-    io::Error::other("语音操作已失效")
+    io::Error::other("操作已失效")
 }
 
 impl Snapshot {
-    fn read(catalog: &Catalog, terms: &mut terminal::Terminals, menu: bool) -> io::Result<Self> {
-        if menu {
+    fn read(
+        catalog: &Catalog,
+        terms: &mut terminal::Terminals,
+        menu: Option<Value>,
+    ) -> io::Result<Self> {
+        if let Some(context) = menu {
             return Ok(Self {
                 window: Value::Null,
                 target: None,
-                context: json!({"app":"launcher"}),
+                context,
                 writable: false,
             });
         }
@@ -40,14 +44,7 @@ impl Snapshot {
         if identity(&w) != identity(&now) || target != terms.target(&now) {
             return Err(stale());
         }
-        let writable = w["id"].is_u64()
-            && w["pid"].is_u64()
-            && match (&target, context["app"].as_str()) {
-                (Some(t), Some("terminal")) => terms.state(t)["readline"] == true,
-                (Some(t), Some("vim")) => t.is_vim() && context["state"]["mode"] == "insert",
-                (None, Some("editor")) => !terms.owns(&w),
-                _ => false,
-            };
+        let writable = w["id"].is_u64() && w["pid"].is_u64() && context["writable"] == true;
         Ok(Self {
             window: identity(&w),
             target,
@@ -57,7 +54,15 @@ impl Snapshot {
     }
 }
 
+pub enum Request {
+    Speech(bool),
+    Text(Client),
+}
+
 pub struct Voice {
+    client: Option<Client>,
+    accepted: bool,
+    preview: Option<Value>,
     pub id: u64,
     pipe: ChildStdin,
     origin: Snapshot,
@@ -70,11 +75,18 @@ impl Voice {
         home: &Path,
         catalog: &Catalog,
         terms: &mut terminal::Terminals,
-        menu: bool,
-        agent: bool,
+        menu: Option<Value>,
+        request: Request,
         id: u64,
         tx: Sender<Event>,
     ) -> io::Result<Self> {
+        let (agent, text, client) = match request {
+            Request::Speech(agent) => (agent, None, None),
+            Request::Text(mut client) => {
+                let text = client.request(id, tx.clone())?;
+                (true, Some(text), Some(client))
+            }
+        };
         let origin = Snapshot::read(catalog, terms, menu)?;
         let mut apps = json!({});
         if agent {
@@ -105,7 +117,7 @@ impl Voice {
         writeln!(
             pipe,
             "{}",
-            json!({"agent":agent, "context":origin.context,
+            json!({"text":text,"agent":agent, "context":origin.context,
                                   "writable":origin.writable, "apps":apps})
         )?;
         Ok(Self {
@@ -113,7 +125,10 @@ impl Voice {
             pipe,
             origin,
             agent,
-            released: false,
+            released: client.is_some(),
+            accepted: false,
+            preview: None,
+            client,
         })
     }
 
@@ -125,12 +140,45 @@ impl Voice {
     }
 
     pub fn accept(&mut self) {
-        if self.released {
-            let _ = writeln!(self.pipe, "accept");
+        if self.released && (self.client.is_none() || self.preview.is_some()) {
+            self.accepted = writeln!(self.pipe, "accept").is_ok();
         }
     }
 
-    pub fn report(&mut self, ok: bool) {
+    pub fn is_text(&self) -> bool {
+        self.client.is_some()
+    }
+
+    pub fn feedback(&mut self, message: &Value) -> bool {
+        if let Some(client) = &mut self.client
+            && matches!(
+                message["kind"].as_str(),
+                Some("answer" | "pending" | "error")
+            )
+        {
+            self.accepted = false;
+            self.preview = message.get("plan").cloned();
+            client.send(&json!({"kind":message["kind"],"value":message["value"]}));
+            return true;
+        }
+        false
+    }
+
+    pub fn report(&mut self, result: io::Result<bool>) {
+        let unknown = result
+            .as_ref()
+            .is_err_and(|e| e.kind() == io::ErrorKind::TimedOut);
+        let ok = result.is_ok();
+        let verified = result.unwrap_or(false);
+        if let Some(client) = &mut self.client {
+            client.send(&if ok {
+                json!({"kind":"done","value":if verified {"已交付 · 已验证"}else{"已交付 · 未验证"},"delivered":true,"status":if verified {"verified"}else{"delivered"}})
+            } else if unknown{
+                json!({"kind":"error","value":"等待回执超时，结果未知","delivered":null,"status":"timeout"})
+            } else {
+                json!({"kind":"error","value":"焦点、模式已变化或应用不可用","delivered":false,"status":"rejected"})
+            });
+        }
         let _ = writeln!(self.pipe, "{}", if ok { "done" } else { "reject" });
     }
 
@@ -139,10 +187,14 @@ impl Voice {
         plan: &Value,
         catalog: &Catalog,
         terms: &mut terminal::Terminals,
-        menu: bool,
+        menu: Option<Value>,
         tx: Sender<Event>,
-    ) -> io::Result<()> {
-        if !self.released || Snapshot::read(catalog, terms, menu)? != self.origin {
+    ) -> io::Result<bool> {
+        if !self.released
+            || !self.accepted
+            || (self.is_text() && self.preview.as_ref() != Some(plan))
+            || Snapshot::read(catalog, terms, menu)? != self.origin
+        {
             return Err(stale());
         }
         let value = plan["value"].as_str().ok_or_else(stale)?;
@@ -154,26 +206,21 @@ impl Voice {
                     .iter()
                     .find(|a| a.id == value)
                     .ok_or_else(stale)?;
-                launch(app, terms, tx)
+                launch(app, catalog, terms, tx)
             }
             Some("action") if self.agent && context["actions"].get(value).is_some() => {
-                let t = self
-                    .origin
-                    .target
-                    .as_ref()
-                    .filter(|t| t.is_vim())
-                    .ok_or_else(stale)?;
-                let key = match (value, context["state"]["mode"].as_str()) {
-                    ("insert", Some("normal")) => "i",
-                    ("normal", Some("insert")) => "Escape",
-                    _ => return Err(stale()),
-                };
-                terms.vim(t, key)
+                let t = self.origin.target.as_ref().ok_or_else(stale)?;
+                let app = catalog.terminal(&t.executable).ok_or_else(stale)?;
+                return super::capability::apply(app, value, terms, t);
             }
-            Some("text") if self.origin.writable && single_line(value) => {
+            Some("text") if !self.is_text() && self.origin.writable && single_line(value) => {
                 match &self.origin.target {
-                    Some(t) if t.is_vim() => terms.vim(t, &format!("text:{value}")),
-                    Some(t) => terms.read_line(t, value),
+                    Some(t) => super::capability::text(
+                        catalog.terminal(&t.executable).ok_or_else(stale)?,
+                        terms,
+                        t,
+                        value,
+                    ),
                     None => {
                         // 文本不经过命令行参数、剪贴板或 Shell。
                         let mut child = Command::new("wtype")
@@ -190,6 +237,7 @@ impl Voice {
             }
             _ => Err(stale()),
         }
+        .map(|_| false)
     }
 }
 

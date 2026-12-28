@@ -1,29 +1,19 @@
-# 仅在 AB 启动的交互式 Bash 生效。保留个人配置和已有的 vim 包装。
+# 仅用于受管的交互会话。用户配置优先，保留自定义别名与函数。
 if [[ -r ~/.bashrc ]]; then source ~/.bashrc; fi
-
-__ab_vim() {
-    command vim --cmd 'execute "source " . fnameescape($AB_DE_HOME . "/vim.vim")' "$@"
+[[ -S $AB_TERMINAL_SOCKET && -x $AB_DE_HOME/bin/ab-de ]] || return
+__ab_receive() {
+    local payload text LC_ALL=C
+    payload=$("$AB_DE_HOME/bin/ab-de" --readline) || return
+    case "$payload" in
+        text:*)
+            text=${payload#text:}
+            [[ -n $text && $text != *[[:cntrl:]]* ]] || return
+            READLINE_LINE="${READLINE_LINE:0:READLINE_POINT}$text${READLINE_LINE:READLINE_POINT}"
+            READLINE_POINT=$((READLINE_POINT + ${#text})) ;;
+        exec:*)
+            # 只接受由宿主选定的单个可执行路径。原始输入行绝不能被提交或清空。
+            [[ -z $READLINE_LINE && ${payload#exec:} == /* ]] || return
+            command -- "${payload#exec:}" ;;
+    esac
 }
-if ! declare -F vim >/dev/null && ! alias vim &>/dev/null; then
-    function vim { __ab_vim "$@"; }
-fi
-
-# 让 Readline 自己检查实际输入行。禁止拼接、清空或自动提交用户已有的输入。
-__ab_editor() {
-    [[ -z $READLINE_LINE ]] && __ab_vim
-}
-__ab_monitor() {
-    [[ -z $READLINE_LINE ]] && command htop
-}
-bind -x '"\e[15~":__ab_editor'
-bind -x '"\e[17~":__ab_monitor'
-
-# Readline 的光标位置以字节计。只插入文本，绝不模拟提交或执行。
-__ab_insert_text() {
-    local text LC_ALL=C
-    text=$("$AB_DE_HOME/bin/ab-de" --readline) || return
-    [[ -n $text ]] || return
-    READLINE_LINE="${READLINE_LINE:0:READLINE_POINT}$text${READLINE_LINE:READLINE_POINT}"
-    READLINE_POINT=$((READLINE_POINT + ${#text}))
-}
-bind -x '"\e[18~":__ab_insert_text'
+bind -x '"\e[18~":__ab_receive' && __ab_ready=$("$AB_DE_HOME/bin/ab-de" --bridge-ready)

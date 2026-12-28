@@ -1,7 +1,9 @@
 ---
-version: 1
+version: 2
+revision: 1
+kind: application
 id: monitor
-kind: tui
+interface: tui
 match: [htop]
 launch:
   title: 系统监视器
@@ -11,23 +13,23 @@ actions:
   input.up:
     label: 向上
     when: {}
-    run: {type: key, key: Up}
+    run: {type: call, executor: wayland@1, method: input.key, key: Up}
   input.down:
     label: 向下
     when: {}
-    run: {type: key, key: Down}
+    run: {type: call, executor: wayland@1, method: input.key, key: Down}
   input.left:
     label: 向左
     when: {}
-    run: {type: key, key: Left}
+    run: {type: call, executor: wayland@1, method: input.key, key: Left}
   input.right:
     label: 向右
     when: {}
-    run: {type: key, key: Right}
+    run: {type: call, executor: wayland@1, method: input.key, key: Right}
   input.b:
     label: 退出监视器
     when: {}
-    run: {type: app.action, name: htop.quit}
+    run: {type: call, executor: wayland@1, method: input.key, key: F10}
 bindings:
 - trigger: {kind: press, key: UP}
   action: input.up

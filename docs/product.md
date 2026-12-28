@@ -2,7 +2,7 @@
 
 **AB 为人和各种 AI Agent 提供一个可以共同操作的个人计算环境。**
 
-**AB DE 必须内置自己的原生 Local Agent。** 可基于 Pi SDK 等轻量框架实现，具体选型待验证。当前测试设备的性能限制只能影响运行策略，不能改变产品设计。
+**AB DE 必须内置自己的原生 Local Agent。** 首版采用独立的 Pi Rust 工作进程，运行时可替换。当前测试设备的性能限制只能影响运行策略，不能改变产品设计。
 
 **AB 不自研 Personal Agent。** 用户自行选择 Codex、Claude Code 或其他 Agent。AB 通过 Skill、MCP 或 CLI 让用户自己的 Agent 操作已授权的设备和应用。这是产品边界，适用于本地、自托管和官方托管场景。
 

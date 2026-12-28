@@ -38,25 +38,87 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
     home = Path(tmp)
     apps = home / "apps"
     shutil.copytree(ROOT / "session/manuscripts", apps)
-    for name in ("bash.rc", "vim.vim", "launcher.abm"):
-        shutil.copy(ROOT / "session" / name, home)
+    from online import install, repository
+
+    scenario = os.environ.get("CASE", "chain")
+    selected = {"direct": "vim", "monitor": "monitor", "note": "notebook"}.get(
+        scenario, "terminal"
+    )
+    if scenario == "note":
+        with repository(
+            home,
+            [
+                dict(
+                    id="test.note",
+                    version="1.0.0",
+                    protocol="ab.bridge@1",
+                    program="python3",
+                    file="fixture_bridge.py",
+                    transport="rpc",
+                    args=["{file}"],
+                    fields=["phase"],
+                    capabilities=["state.get", "input.key", "input.text"],
+                )
+            ],
+        ) as (source, _, _):
+            install(BIN, home, ROOT / "tests/alternate.abm", "--source", source)
+    elif scenario == "monitor":
+        shutil.copy(ROOT / "session/install.py", home)
+        install(BIN, home, apps / "20-monitor.abm")
+    else:
+        with repository(home) as (source, _, _):
+            if scenario == "direct":
+                install(BIN, home, apps / "50-vim.abm", "--source", source)
+            else:
+                shell = apps / "10-terminal.abm"
+                if scenario == "changed":
+                    shell.write_text(
+                        shell.read_text().replace("program: vim", "program: htop")
+                    )
+                install(BIN, home, shell, "--source", source)
+                install(BIN, home, apps / "50-vim.abm")
+                install(BIN, home, apps / "20-monitor.abm")
+    if scenario == "missing":
+        (home / "current/code/org.ab.readline").unlink()
+    shutil.copy(ROOT / "session/launcher.abm", home)
+    (home / ".bashrc").write_text("export TEST_CONFIG=preserved\n")
+
     # 光标与内容只由测试用 Vim 配置记录，生产通道不传文档内容。
     (home / ".vimrc").write_text("""
 set nocompatible noswapfile viminfo= noshowmode
+function! TestBusy() abort
+  call writefile(['busy'], $HOME . '/busy')
+  let start = reltime()
+  while reltimefloat(reltime(start)) < 0.4
+  endwhile
+endfunction
+" 模拟耗时超过宿主模式查询期限的启动插件。
+if exists('##SafeState')
+  autocmd VimEnter * sleep 300m
+endif
 autocmd VimEnter * call setline(1, ['abcd','efgh']) | set nomodified
 autocmd CursorMoved,InsertLeave * call writefile([string(line('.')), string(col('.')), getline('.')], $HOME . '/cursor')
 """)
-    put(home / "launcher.py", """
+    put(
+        home / "launcher.py",
+        """
 import json,sys
-assert json.loads(sys.stdin.readline())[0]['cmd']=='bash'
+assert json.loads(sys.stdin.readline())
 if sys.stdin.readline().strip()=='open':print(0)
-""")
+""",
+    )
     (home / "bin").mkdir()
     (home / "bin/ab-de").symlink_to(BIN)
-    put(home / "voice.py", """
+    put(
+        home / "voice.py",
+        """
 import json, sys
 from pathlib import Path
 spec = json.loads(sys.stdin.readline())
+if spec.get('text'):
+    from agent_fixture import preview
+    preview(spec)
+    sys.exit()
 assert 'bindings' not in str(spec)
 Path('mode').write_text('agent' if spec['agent'] else 'dictate')
 if sys.stdin.readline().strip() == 'release' and sys.stdin.readline().strip() == 'accept':
@@ -64,8 +126,11 @@ if sys.stdin.readline().strip() == 'release' and sys.stdin.readline().strip() ==
     Path('reply').write_text(sys.stdin.readline().strip())
 else:
     Path('cancelled').touch()
-""")
-    put(home / "foot", """
+""",
+    )
+    put(
+        home / "foot",
+        """
 import os,pty,sys,select
 pid,fd=pty.fork()
 if pid==0:
@@ -81,22 +146,43 @@ with open('input','r+b',buffering=0) as fifo:
             except OSError:break
         if fifo in ready:os.write(fd,fifo.read(1024))
 os.waitpid(pid,0)
-""")
-    put(home / "wtype", r"""
+""",
+    )
+    put(
+        home / "wtype",
+        r"""
 import sys
 with open('input','wb',buffering=0) as f:
     f.write({'F5':b'\x1b[15~','F6':b'\x1b[17~','F7':b'\x1b[18~','F10':b'\x1b[21~'}[sys.argv[-1]])
-""")
+""",
+    )
     os.mkfifo(home / "input")
-    env = dict(os.environ, AB_DE_HOME=tmp, AB_MANUSCRIPTS=str(apps), HOME=tmp,
-               NIRI_SOCKET=str(home / "ipc"), TERM="xterm-256color",
-               HISTFILE="/dev/null", PATH=tmp + ":" + os.environ["PATH"])
-    window = {"id": 1, "app_id": "ab.terminal"}
-    with socket.socket(socket.AF_UNIX) as server, open(home / "input", "r+b", buffering=0) as tty:
+    env = dict(
+        os.environ,
+        AB_DE_HOME=tmp,
+        AB_MANUSCRIPTS=str(apps),
+        HOME=tmp,
+        NIRI_SOCKET=str(home / "ipc"),
+        TERM="xterm-256color",
+        HISTFILE="/dev/null",
+        PATH=tmp + ":" + os.environ["PATH"],
+    )
+    model = None
+    if len(sys.argv) > 2:
+        from agent_fixture import ask, finish, setup
+
+        model = setup(home, env, sys.argv[2])
+    window = {"id": 1, "app_id": "ab." + selected}
+    with (
+        socket.socket(socket.AF_UNIX) as server,
+        open(home / "input", "r+b", buffering=0) as tty,
+    ):
         server.bind(env["NIRI_SOCKET"])
         server.listen()
         server.settimeout(4)
-        host = subprocess.Popen([BIN, "--stdin"], cwd=tmp, env=env, stdin=subprocess.PIPE, text=True)
+        host = subprocess.Popen(
+            [BIN, "--stdin"], cwd=tmp, env=env, stdin=subprocess.PIPE, text=True
+        )
 
         def key(name):
             print(name, file=host.stdin, flush=True)
@@ -113,7 +199,10 @@ with open('input','wb',buffering=0) as f:
         def expect(app, mode=None):
             def ready():
                 value = context()
-                return value.get("app") == app and (mode is None or value["state"].get("mode") == mode)
+                return value.get("app") == app and (
+                    mode is None or value["state"].get("mode") == mode
+                )
+
             wait(ready, (app, mode))
 
         def serve():
@@ -123,89 +212,232 @@ with open('input','wb',buffering=0) as f:
                 with server.accept()[0] as conn:
                     with conn.makefile("rb") as reader:
                         assert json.loads(reader.readline()) == "FocusedWindow"
-                    conn.sendall((json.dumps({"Ok": {"FocusedWindow": window}}) + "\n").encode())
+                    conn.sendall(
+                        (json.dumps({"Ok": {"FocusedWindow": window}}) + "\n").encode()
+                    )
 
         try:
             with server.accept()[0] as events:
                 assert json.loads(events.recv(128)) == "EventStream"
-                events.sendall(b'{"Ok":"Handled"}\n{"WorkspacesChanged":{"workspaces":[{"id":1,"is_focused":true,"active_window_id":null}]}}\n')
+                events.sendall(
+                    b'{"Ok":"Handled"}\n{"WorkspacesChanged":{"workspaces":[{"id":1,"is_focused":true,"active_window_id":null}]}}\n'
+                )
                 worker = threading.Thread(target=serve, daemon=True)
                 worker.start()
                 key("A")
 
                 owner = home / "owner"
-                wait(lambda: owner.exists() and owner.read_text().strip(), "没有启动 PTY")
+                wait(
+                    lambda: owner.exists() and owner.read_text().strip(), "没有启动 PTY"
+                )
                 window["pid"] = int(owner.read_text())
-                expect("terminal")
-                time.sleep(0.3)
-                # 切换 LT 不能改变已锁定的路径。切走再回到原窗口也会取消。
-                key("RT")
-                key("LT")
-                assert (home / "mode").read_text() == "agent"
-                events.sendall(b'{"WindowFocusChanged":{"id":2}}\n{"WindowFocusChanged":{"id":1}}\n')
-                wait((home / "cancelled").exists, "切窗未取消")
-                key("-RT")
-                tty.write(b"echo prefix")
-                key("RT")
-                key("-LT")
-                key("-RT")
-                assert (home / "mode").read_text() == "dictate"
-                key("A")
-                wait(lambda: (home / "reply").read_text()=="done", "听写未交付")
-                tty.write(b"suffix > written\r")
-                wait((home / "written").exists, "意外提交了听写内容")
-                assert (home / "written").read_text() == "prefix语音suffix\n"
-                tty.write(b"echo keep > kept")
-                key("X")
-                key("Y")
-                expect("terminal")
-                tty.write(b"\r")
-                wait((home / "kept").exists, "原输入行被修改")
-                assert (home / "kept").read_text() == "keep\n"
-                key("Y")
-                expect("monitor")
-                time.sleep(0.3)
-                key("B")
-                expect("terminal")
-                key("X")
-                expect("vim", "normal")
-                assert list(context()["actions"]) == ["insert"]
-                key("DOWN")
-                key("RIGHT")
-                cursor = home / "cursor"
-                wait(lambda: cursor.exists() and cursor.read_text().splitlines()==["2","2","efgh"], "光标移动")
-                key("A")
-                expect("vim", "insert")
-                assert list(context()["actions"]) == ["normal"]
-                for direction in ("UP","LEFT","DOWN","RIGHT"):
-                    key(direction)
-                key("B")
-                expect("vim", "normal")
-                assert cursor.read_text().splitlines()[-1]=="efgh"
-                key("A")
-                key("LT")
-                key("RT")
-                key("-LT")
-                key("-RT")
-                key("A")
-                tty.write(b"Z")
-                key("B")
-                key("LT")
-                key("B")
-                key("-LT")
-                expect("vim","normal")
-                assert "语音Z" in cursor.read_text()
-                tty.write(b":q!\r")  # 只退出此临时测试缓冲区。
-                expect("terminal")
-                tty.write(b"sleep 1\r")
-                wait(lambda: not context(), "未知进程仍在使用 Bash 动作")
-                expect("terminal")
-                assert "bindings" not in context()
-                tty.write(b"exit\r")
-            assert host.wait(timeout=4)==0
+                # 会话外伪造的注册不能替换前台连接。
+                with socket.socket(socket.AF_UNIX) as fake:
+                    fake.connect(env["NIRI_SOCKET"] + ".ab")
+                    fake.sendall(
+                        b'H{"protocol":"ab.bridge@1","fields":[],"capabilities":[]}\n'
+                    )
+                if scenario == "missing":
+                    expect("terminal")
+                    assert not context()["writable"] and not context()["actions"]
+                    key("X")
+                    key("Y")
+                    expect("terminal")
+                    tty.write(b"exit\r")
+                elif scenario == "note":
+                    wait(
+                        lambda: context().get("actions") == {"compose": "开始速记"},
+                        "未生成工具",
+                    )
+                    samples = (home / "samples").read_bytes()
+                    proc = Path("/proc") / str(host.pid)
+
+                    def ticks():
+                        return sum(map(int, (proc / "stat").read_text().split()[13:15]))
+
+                    start = ticks()
+                    time.sleep(0.5)
+                    elapsed = ticks() - start
+                    rss = next(
+                        x
+                        for x in (proc / "status").read_text().splitlines()
+                        if x.startswith("VmRSS")
+                    )
+                    print(f"宿主 {rss}，空闲半秒 CPU 时钟增量 {elapsed}")
+                    assert samples == (home / "samples").read_bytes()
+                    assert not context()["writable"]
+                    costs = []
+                    for _ in range(50):
+                        before = time.perf_counter_ns()
+                        assert context()["state"] == {"stage": "idle"}
+                        costs.append((time.perf_counter_ns() - before) / 1e6)
+                    print(f"50 次完整上下文读取，中位数 {sorted(costs)[25]:.3f} ms")
+                    pending = ask(BIN, env, "compose", "开始速记")
+                    assert model.requests[-1][1][0]["function"]["parameters"][
+                        "properties"
+                    ]["id"]["enum"] == ["compose"]
+                    key("A")
+                    assert "已交付 · 已验证" in finish(pending, True)
+                    assert context()["writable"] and context()["state"] == {
+                        "stage": "editing"
+                    }
+                    for k in ("LT", "RT", "-RT", "-LT", "A"):
+                        key(k)
+                    wait(lambda: (home / "received").exists(), "未写入")
+                    assert (home / "received").read_text() == "语音"
+                elif scenario == "direct":
+                    expect("vim", "normal")
+                    key("A")
+                    expect("vim", "insert")
+                    key("B")
+                    expect("vim", "normal")
+                    key("LT")
+                    key("B")
+                    wait(lambda: not context(), "独立窗口仍在")
+                elif scenario == "monitor":
+                    expect("monitor")
+                    time.sleep(0.4)
+                    key("B")
+                    wait(lambda: not context(), "监视器没有退出")
+                elif scenario == "changed":
+                    expect("terminal")
+                    wait(lambda: context().get("writable"), "桥接未就绪")
+                    key("X")
+                    expect("monitor")
+                    time.sleep(0.4)
+                    key("B")
+                    expect("terminal")
+                    tty.write(b"vim\r")
+                    expect("vim", "normal")
+                    key("LT")
+                    key("B")
+                    key("-LT")
+                    expect("terminal")
+                    tty.write(b"exit\r")
+                else:
+                    expect("terminal")
+                    time.sleep(0.3)
+                    # 切换 LT 不能改变已锁定的路径。切走再回到原窗口也会取消。
+                    key("RT")
+                    key("LT")
+                    assert (home / "mode").read_text() == "agent"
+                    events.sendall(
+                        b'{"WindowFocusChanged":{"id":2}}\n{"WindowFocusChanged":{"id":1}}\n'
+                    )
+                    wait((home / "cancelled").exists, "切窗未取消")
+                    key("-RT")
+                    tty.write(b"echo prefix")
+                    key("RT")
+                    key("-LT")
+                    key("-RT")
+                    assert (home / "mode").read_text() == "dictate"
+                    key("A")
+                    wait(
+                        lambda: (
+                            (home / "reply").exists()
+                            and (home / "reply").read_text() == "done"
+                        ),
+                        "听写未交付",
+                    )
+                    tty.write(b"suffix > written\r")
+                    wait((home / "written").exists, "意外提交了听写内容")
+                    assert (home / "written").read_text() == "prefix语音suffix\n"
+                    tty.write(b"echo keep > kept")
+                    key("X")
+                    key("Y")
+                    expect("terminal")
+                    tty.write(b"\r")
+                    wait((home / "kept").exists, "原输入行被修改")
+                    assert (home / "kept").read_text() == "keep\n"
+                    key("Y")
+                    expect("monitor")
+                    time.sleep(0.3)
+                    key("B")
+                    expect("terminal")
+                    key("X")
+                    expect("vim", "normal")
+                    assert list(context()["actions"]) == ["insert"]
+                    if model:
+                        # 让测试缓冲区的 Vim 忙于脚本，触发真实超时。恢复后只能接受新请求。
+                        tty.write(b":call TestBusy()\r")
+                        wait((home / "busy").exists, "未进入阻塞脚本")
+                        stalled = context()
+                        assert stalled["app"] == "vim" and not stalled["actions"], (
+                            stalled
+                        )
+                        expect("vim", "normal")
+                        # 不允许模型退出编辑器。确认前手动切换模式，旧动作也必须作废。
+                        finish(ask(BIN, env, "quit"), False)
+                        pending = ask(BIN, env, "insert", "进入插入模式")
+                        tty.write(b"i")
+                        expect("vim", "insert")
+                        key("A")
+                        finish(pending, False)
+                        key("B")
+                        expect("vim", "normal")
+                        for action, label, mode in [
+                            ("insert", "进入插入模式", "insert"),
+                            ("normal", "返回普通模式", "normal"),
+                        ]:
+                            pending = ask(BIN, env, action, label)
+                            task, tools = model.requests[-1]
+                            assert list(task["context"]["actions"]) == [action]
+                            assert "Vim 编辑器" in task["context"]["manual"]
+                            assert "bindings" not in str(task)
+                            assert tools[0]["function"]["parameters"]["properties"][
+                                "id"
+                            ]["enum"] == [action]
+                            key("A")
+                            assert "已交付 · 已验证" in finish(pending, True)
+                            expect("vim", mode)
+                        assert len(model.requests) == 4
+                        print(
+                            "通过 Pi 与真实 Vim 的模式往返、越权拒绝、手动接管和状态复核"
+                        )
+                    key("DOWN")
+                    key("RIGHT")
+                    cursor = home / "cursor"
+                    wait(
+                        lambda: (
+                            cursor.exists()
+                            and cursor.read_text().splitlines() == ["2", "2", "efgh"]
+                        ),
+                        "光标移动",
+                    )
+                    key("A")
+                    expect("vim", "insert")
+                    assert list(context()["actions"]) == ["normal"]
+                    for direction in ("UP", "LEFT", "DOWN", "RIGHT"):
+                        key(direction)
+                    key("B")
+                    expect("vim", "normal")
+                    assert cursor.read_text().splitlines()[-1] == "efgh"
+                    key("A")
+                    key("LT")
+                    key("RT")
+                    key("-LT")
+                    key("-RT")
+                    key("A")
+                    tty.write(b"Z")
+                    key("B")
+                    key("LT")
+                    key("B")
+                    key("-LT")
+                    expect("vim", "normal")
+                    assert "语音Z" in cursor.read_text()
+                    tty.write(b":q!\r")  # 只退出此临时测试缓冲区。
+                    expect("terminal")
+                    tty.write(b"sleep 1\r")
+                    wait(lambda: not context(), "未知进程仍在使用 Bash 动作")
+                    expect("terminal")
+                    assert "bindings" not in context()
+                    tty.write(b"exit\r")
+            assert host.wait(timeout=4) == 0
             worker.join(timeout=1)
         finally:
+            if model:
+                model.shutdown()
             if host.poll() is None:
                 host.kill()
                 host.wait()
-print("通过 Bash 输入行保护、htop、Vim 模式与光标、未保存保护和未知程序恢复")
+print("通过真实 PTY 与模拟桌面", scenario)

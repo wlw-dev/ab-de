@@ -32,6 +32,10 @@ AB DE 只接收逻辑按键。Linux 64 位宿主可读取系统指定的 evdev �
 - 助手可回答问题、提出打开已安装的应用、切换已公开的 Vim 模式或生成一行待输入文字。可说「打开系统监视器」。没有匹配的描述时仍能问答或请求打开应用。模型不会直接执行命令。
 - 听写支持默认 Bash、Vim 插入模式与示例文本编辑器。两条路径都在浮层显示建议，A 确认、B 取消，不自动提交。切窗会取消待处理请求。文本编辑器使用 wtype，交付前请确认光标位置，GUI 内部光标变化无法由窗口管理器可靠识别。
 
+### 文字助手试用
+
+[原生 Local Agent](local-agent/README.md) 采用 Pi Rust，按请求启动。启用后，运行 `ab-de --ask` 输入单行问题，结合焦点应用的公开说明回答，或提议打开应用、切换 Vim 模式。A 确认，B 取消。文字入口和 RT 共享桌面授权逻辑，当前 RT 保留原有模型调用路径。未启用时无需运行助手进程。
+
 ### 在同一个 foot 窗口操作 Bash、Vim 和 htop
 
 | 前台应用 | 默认逻辑按键 |
@@ -39,35 +43,21 @@ AB DE 只接收逻辑按键。Linux 64 位宿主可读取系统指定的 evdev �
 | Bash | 空输入行按 X 进入 Vim，Y 进入 htop。方向键保留命令行导航。已有输入时 X / Y 不提交也不清空它 |
 | Vim 普通模式 | 方向键对应 h、j、k、l，A 进入插入。LT + B 请求关闭未修改的当前窗口 |
 | Vim 插入模式 | B 回到普通模式。方向键不输入 hjkl。其他模式或状态未知时停用这些动作 |
-| htop | 方向键导航。B 在 Bash 内发送 F10，单独从启动器打开时按窗口 ID 关闭 |
+| htop | 方向键导航。B 通过通用按键发送 F10，子进程退出后返回原终端 |
 
-在 AB 的默认交互式 Bash 中也可用键盘运行 `vim` 和 `htop`。切换应用或焦点后，下一次按键和上下文查询自动使用新描述。无须网络或模型。默认 Bash 的会话脚本先加载个人 `~/.bashrc`，再为 Readline 绑定 F5 / F6 / F7，并在没有同名别名或函数时接入 vim。不会写入用户的 Shell 或 Vim 配置。现有 F5 / F6 / F7 绑定在这个会话内会被覆盖。直接运行未加载适配脚本的 Vim 时只识别身份，模式动作不可用。
+在 AB 的默认交互式 Bash 中也可用键盘运行 `vim` 和 `htop`。切换应用或焦点后，下一次按键和上下文查询自动使用新描述。无须网络或模型。已安装的 Bridge 会加载个人启动配置，仅在受管会话绑定 Readline F7。用户别名和函数保留。未握手的应用停用相关操作。
 
 在带有本次 `NIRI_SOCKET` 的终端运行 `ab-de --context`，可以查看焦点应用的最小公开上下文。缺少匹配时返回 `null`。查询只读，不提供动作执行权限。不发送完整应用目录、执行参数或输入键表。
 
 ### 从 Manuscript 启动应用
 
-将可信的独立 [AB Manuscript](https://github.com/wlw-dev/ab-manuscript) 放入 `~/.local/share/ab/manuscripts/`，按 Menu 刷新。可以用 `AB_MANUSCRIPTS` 覆盖目录。只扫描顶层普通文件，按文件名排序。含 launch 的条目进入启动器，隐藏文件、软链接和纯能力描述不列入。重复 ID 停用。参见 [六个完整示例](session/manuscripts)。
+参见 [Manuscript v2、在线安装与验证](docs/manuscript-v2.md) 和 [八份定义](session/manuscripts)。只有显式 launch 的应用显示在菜单中。终端和编辑器按声明获取 Bridge。系统监视器只需要底层软件。视频压缩器使用本地 GTK 自动表单与通用受控进程，需安装系统 ffmpeg、ffprobe。
 
-```yaml
----
-version: 1
-id: monitor
-kind: tui
-match: [htop]
-launch: {title: 系统监视器, requires: [htop], argv: [htop]}
-actions:
-  quit: {label: 退出, when: {}, run: {type: app.action, name: htop.quit}}
-bindings:
-  - {trigger: {kind: press, key: B}, action: quit}
----
-```
-
-只加入自己审核过的文件。启动参数由当前用户执行。此版本不会自动安装软件，缺少命令会在菜单提示。TUI 和 CLI 通过 foot 分别启动，GUI 直接启动。只支持有限的按键转发，未校验的模式条件不会生效。本地终端按前台程序匹配，不能识别 SSH 内的远端进程或确认所有按键已被应用消费。当前不提供指针模式、自动生成 Manuscript 或开机接管。
+只扫描受信任目录顶层的普通 .abm 文件。隐藏文件和软链接跳过，重复 ID 停用。旧版 AB_MANUSCRIPTS 目录在首次受管安装前仍可用。切换到受管版本时需一并选择希望保留的描述。普通扫描不会给插件或进程计划授权。
 
 ### 构建与运行
 
-在同级目录检出 ab-core。需要 Rust 2024 工具链，目标机需有 niri、foot、wtype、Python 3、PyGObject、GTK 3 与 GtkLayerShell 0.1 的 GI 绑定，以及游戏手柄读取权限。示例依赖 Bash、htop、支持 +channel 与 Unix 套接字的 Vim、Thunar 和 Mousepad。
+在同级目录检出 ab-core。需要 Rust 2024 工具链，目标机需有 niri、foot、wtype、Python 3.11+、OpenSSL 3、PyGObject、GTK 3 与 GtkLayerShell 0.1 的 GI 绑定，以及游戏手柄读取权限。示例依赖 Bash、htop、支持 +channel 与 Unix 套接字的 Vim、Thunar 和 Mousepad。
 
 ```sh
 git clone https://github.com/wlw-dev/ab-core.git
@@ -84,13 +74,18 @@ apps="$HOME/.local/share/ab/manuscripts"
 mkdir -p "$base/bin" "$apps"
 install -m755 target/release/ab-de "$base/bin/"
 install -m755 session/start "$base/"
-install -m644 session/config.kdl session/launcher.py session/launcher.abm session/bash.rc session/vim.vim "$base/"
-install -m644 session/providers.py session/settings.py session/voice.py "$base/"
-cp -n session/manuscripts/*.abm "$apps/"
+install -m644 session/config.kdl session/launcher.py session/launcher.abm "$base/"
+install -m644 session/providers.py session/settings.py session/voice.py session/local_agent.py "$base/"
+# 随桌面安装文字助手。只构建手动宿主时可跳过以下两行。
+cargo build --release --locked --manifest-path local-agent/Cargo.toml
+install -m755 local-agent/target/release/ab-local-agent "$base/bin/"
+install -m644 session/install.py session/ab_values.py session/capabilities.py session/process.py session/forms.py "$base/"
+# 首次接入须由管理员提供可信源文件，当前仓库没有预设生产源。
+"$base/bin/ab-de" --install --source "$HOME/ab-source.json" session/manuscripts/*.abm
 niri validate -c "$base/config.kdl"
 ```
 
-本次升级需同步更新二进制、bash.rc、vim.vim、三个语音设置脚本并加入 `60-settings.abm`。没有语音配置时保留手动操作。升级旧安装时，先备份应用目录，合并默认的 `10-terminal.abm`、`20-monitor.abm` 和新增的 `50-vim.abm`。`cp -n` 会保留现有文件。旧的 window.close 只能关独立窗口，不能用于退出 Bash 内的 htop。更新二进制与适配脚本后重新启动会话并打开新终端，旧终端不会补注册。
+没有可信 Bridge 源时，可单独安装无需桥接的描述，例如 `"$base/bin/ab-de" --install session/manuscripts/20-monitor.abm`。升级会保留用户文件，新会话应用变更。旧版专用执行名需按示例迁移。
 
 在本地活动文本终端运行 `~/.local/share/ab-de/start`。启动时若工作区已有窗口，直接保留当前工作。外接键盘可按 Mod+Shift+E 退出会话。退出会关闭当前会话的窗口，请先保存工作。默认启动目标不变。若自行编译 niri，可以把二进制放到 `$base/bin/`。掌机测试使用官方 v26.04 源码和锁定依赖，在 Debian 13 ARM64 构建容器运行 `cargo build --release --locked --no-default-features --bin niri`。
 
@@ -100,6 +95,8 @@ niri validate -c "$base/config.kdl"
 
 | 环境变量 | 含义 |
 |---|---|
+| `AB_LOCAL_AGENT` | 设为 1 启用文字试用入口。默认关闭，沿用系统设置中的 DeepSeek 密钥 |
+| `AB_AGENT_MODEL` | 文字助手使用的 DeepSeek 模型名，默认 deepseek-flash |
 | `AB_NIRI_CONFIG` | 完整 niri 配置的绝对路径。默认 `$AB_DE_HOME/config.kdl`。外部配置可用 include 引入通用布局和启动项 |
 | `AB_INPUT_DEVICE` | 系统已选择、当前用户可读的 evdev 设备绝对路径 |
 | `AB_INPUT_MAP` | UTF-8 格式键表的绝对路径，每行一个十进制 EV_KEY 键码和一个逻辑键，以空白分隔，支持 # 注释 |

@@ -99,8 +99,10 @@ def proposal(reply, spec):
     elif kind == "action" and value in context.get("actions", {}):
         heading, detail = "应用操作", context["actions"][value]
     elif kind == "text" and spec["writable"]:
-        title = {"terminal": "Bash", "vim": "Vim", "editor": "文本编辑器"}
-        heading, detail = "写入 · " + title.get(context["app"], context["app"]), value
+        heading, detail = (
+            "写入 · " + (context.get("title") or context.get("app", "当前应用")),
+            value,
+        )
     else:
         raise Problem("当前应用不支持此操作")
     return (heading, detail, {"kind": kind, "value": value})
@@ -128,7 +130,7 @@ def process(spec, released, cancelled, notify):
             + ("豆包语音" if not keys.get("doubao") else "DeepSeek")
         )
     if not agent and not spec["writable"]:
-        raise Problem("请先进入 Bash、Vim 插入模式或文本编辑器")
+        raise Problem("当前目标无法接收听写，请切换到可输入状态")
     pcm = capture(released, notify)
     if cancelled.is_set():
         return
@@ -145,9 +147,30 @@ def process(spec, released, cancelled, notify):
     notify(*proposal(reply, spec))
 
 
+def ask(spec, local, notify):
+    text = spec["text"]
+    visible = requested_context(spec, text)
+    notify("正在处理", text)
+    try:
+        result = local.request(text, visible)
+        heading, detail, action = proposal(result, visible)
+    except Problem as e:
+        print(json.dumps({"kind": "error", "value": str(e)}), flush=True)
+        return
+    if action:
+        notify(heading, detail, action)
+    else:
+        print(json.dumps({"kind": "answer", "value": detail}), flush=True)
+
+
 def main():
     source = os.fdopen(0, "rb", buffering=0)
     spec = json.loads(source.readline())
+    local = None
+    if spec.get("text"):
+        from local_agent import LocalAgent
+
+        local = LocalAgent()
     released = threading.Event()
     cancelled = threading.Event()
     ready = threading.Event()
@@ -165,11 +188,20 @@ def main():
 
     def work():
         try:
-            process(spec, released, cancelled, notify)
+            if local:
+                ask(spec, local, notify)
+            else:
+                process(spec, released, cancelled, notify)
         except Problem as e:
             notify("未完成", str(e))
         except Exception:
-            notify("未完成", "请检查 PipeWire、麦克风和语音服务")
+            if local:
+                print(
+                    json.dumps({"kind": "error", "value": "文字助手异常退出"}),
+                    flush=True,
+                )
+            else:
+                notify("未完成", "请检查 PipeWire、麦克风和语音服务")
 
     def control():
         for line in source:
@@ -179,6 +211,8 @@ def main():
                 ready.wait()
                 GLib.idle_add(command, line.strip())
         cancelled.set()
+        if local:
+            local.cancel()
         released.set()
         ready.wait()
         GLib.idle_add(Gtk.main_quit)
@@ -235,6 +269,22 @@ def main():
         ):
             body.set_text("内容过长，请分段说话")
             action = None
+        if local and action:
+            print(
+                json.dumps(
+                    {
+                        "kind": "pending",
+                        "plan": action,
+                        "value": f"{heading} · {detail}（桌面 A 确认，B 取消）",
+                    }
+                ),
+                flush=True,
+            )
+        elif local and heading != "正在处理":
+            print(
+                json.dumps({"kind": "error", "value": "预览空间不足，已取消"}),
+                flush=True,
+            )
         pending = action
         help_label.set_text("A 确认     B 取消" if action else "B 关闭")
 
@@ -249,7 +299,10 @@ def main():
             Gtk.main_quit()
 
     win.show_all()
-    draw("准备中", "请按住 RT")
+    if local:
+        draw("正在处理", spec["text"])
+    else:
+        draw("准备中", "请按住 RT")
     with lock:
         if early:
             draw(*early[-1])
@@ -259,6 +312,8 @@ def main():
     Gtk.main()
     cancelled.set()
     released.set()
+    if local:
+        local.cancel()
     worker.join(timeout=1.2)
 
 
