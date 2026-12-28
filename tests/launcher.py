@@ -7,6 +7,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,7 +37,9 @@ bindings: []
     (apps / "legacy.profile").write_text(source.replace("id: demo", "id: legacy"))
     (apps / "demo.abm").write_text(source)
     cmd = folder / "truecmd"
-    cmd.write_text('#!/bin/sh\nprintf "%s" "$1" > "$AB_DE_HOME/result"\n')
+    cmd.write_text(
+        '#!/bin/sh\ntest "$#" = 1 || exit 2\nprintf "%s" "$1" > "$AB_DE_HOME/result"\n'
+    )
     cmd.chmod(0o700)
     env = dict(
         os.environ,
@@ -58,14 +61,14 @@ bindings: []
                 with sock.accept()[0] as events:
                     events.settimeout(4)
                     assert json.loads(events.recv(128)) == "EventStream"
-                    with sock.accept()[0] as client:
-                        client.settimeout(4)
-                        req = json.loads(client.makefile("rb").readline())
-                        args = req["Action"]["Spawn"]["command"]
-                        assert args == ["truecmd", "a b"]
-                        subprocess.run(args, env=env, check=True)
-                        assert (folder / "result").read_text() == "a b"
-                        client.sendall(b'{"Ok":"Handled"}\n')
+                    for _ in range(100):
+                        if (folder / "result").exists() and (
+                            folder / "result"
+                        ).read_text() == "a b":
+                            break
+                        time.sleep(0.04)
+                    else:
+                        raise AssertionError("应用未按原参数启动")
                 assert p.wait(timeout=4) == 0
             finally:
                 if p.poll() is None:

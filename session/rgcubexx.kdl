@@ -1,0 +1,8 @@
+// RG Cube XX，niri 26.04。单独保留通用布局，便于做显示驱动对照。
+include "config.kdl"
+debug {
+    disable-cursor-plane
+    disable-direct-scanout
+    wait-for-frame-completion-before-queueing
+}
+animations { off; }

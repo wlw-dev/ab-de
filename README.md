@@ -2,6 +2,8 @@
 
 AB Desktop Environment 是面向 Linux 掌机的原生 Wayland 桌面。上游 [niri](https://github.com/niri-wm/niri) 管理滚动平铺、动画和焦点环，[AB Core](https://github.com/wlw-dev/ab-core) 负责 Manuscript 目录与输入路由，启动器是按需运行的 GTK 3 Layer Shell 窗口。
 
+![720 × 720 真机启动器](docs/launcher.png)
+
 ## 掌机 MVP
 
 已在 RG Cube XX 的 Debian 13 ARM64、720 × 720 面板上启动 niri 26.04，验证了手柄打开启动器和在 foot 中启动 htop。当前支持 H700 Gamepad 的 Linux 64 位事件格式。其他设备需补充映射。
@@ -46,17 +48,24 @@ git clone https://github.com/wlw-dev/ab-de.git
 cd ab-de
 cargo test --locked
 cargo build --locked --release
+python3 tests/launcher.py target/release/ab-de
 base="$HOME/.local/share/ab-de"
 apps="$HOME/.local/share/ab/manuscripts"
 mkdir -p "$base/bin" "$apps"
 install -m755 target/release/ab-de "$base/bin/"
 install -m755 session/start "$base/"
-install -m644 session/config.kdl session/launcher.py session/launcher.abm "$base/"
+install -m644 session/config.kdl session/rgcubexx.kdl session/launcher.py session/launcher.abm "$base/"
 cp -n session/manuscripts/*.abm "$apps/"
 niri validate -c "$base/config.kdl"
 ```
 
 在本地活动文本终端运行 `~/.local/share/ab-de/start`。启动时自动打开应用列表。外接键盘可按 Mod+Shift+E 退出会话。退出会关闭当前会话的窗口，请先保存工作。默认启动目标不变。若自行编译 niri，可以把二进制放到 `$base/bin/`。掌机测试使用官方 v26.04 源码和锁定依赖，在 Debian 13 ARM64 构建容器运行 `cargo build --release --locked --no-default-features --bin niri`。
+
+### RG Cube XX 的显示设置
+
+设备树匹配 `anbernic,rgcubexx` 时，启动脚本选择 [掌机配置](session/rgcubexx.kdl)。使用 Smithay 的传统 DRM 提交路径，禁用硬件光标平面、直接扫描输出与动画，等待帧渲染完成再提交。上游 niri 管理窗口、布局和焦点环。其他设备继续使用通用配置。调试选项是针对 niri 26.04 验证的，升级前应重新检查。
+
+实机曾出现整机失联、niri 收到 SIGILL 与 DRM 属性读取错误。使用 niri 的 Spawn 接口反复启动应用时，测试机的 7.2.0 内核还在回收进程内存时报告两次 Oops。当前版本由 Rust 宿主直接执行参数数组并回收子进程。这项改动不能证明已修复内核问题。这里的设置用于兼容性测试，保留文本启动。不要在未验证的设备上直接启用开机接管。
 
 ## 浏览器交互设计稿
 

@@ -135,7 +135,19 @@ fn launch(app: &Manuscript) -> io::Result<()> {
         cmd.push("--".into());
     }
     cmd.extend(l.argv.clone());
-    ipc(json!({"Action":{"Spawn":{"command":cmd}}}))?;
+    // 让轻量宿主直接启动子进程，避免合成器为每次启动执行双重 fork。
+    let mut child = Command::new(&cmd[0])
+        .args(&cmd[1..])
+        .env_remove("DISPLAY")
+        .env_remove("NOTIFY_SOCKET")
+        .env_remove("XDG_ACTIVATION_TOKEN")
+        .env_remove("DESKTOP_STARTUP_ID")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .spawn()?;
+    thread::spawn(move || {
+        let _ = child.wait();
+    });
     Ok(())
 }
 
