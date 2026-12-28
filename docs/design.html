@@ -1,0 +1,1437 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AB WM · 交互设计与架构提案</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #292831;
+      color: #242331;
+      font:
+        17px/1.6 -apple-system,
+        BlinkMacSystemFont,
+        "PingFang SC",
+        "Noto Sans CJK SC",
+        sans-serif;
+    }
+    main {
+      width: 1120px;
+      margin: 30px auto;
+    }
+    section {
+      position: relative;
+      width: 1120px;
+      height: 790px;
+      padding: 44px 62px;
+      background: #f6f5f0;
+      margin: 0 auto 30px;
+      overflow: hidden;
+      break-after: page;
+    }
+    section:last-child {
+      break-after: auto;
+    }
+    header,
+    footer,
+    .row,
+    .line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    header,
+    footer,
+    .mono,
+    small,
+    kbd,
+    .label {
+      font:
+        600 13px/1.5 "SFMono-Regular",
+        Menlo,
+        monospace;
+      letter-spacing: 0.035em;
+    }
+    header {
+      border-top: 2px solid;
+      padding-top: 12px;
+    }
+    footer {
+      position: absolute;
+      bottom: 29px;
+      left: 62px;
+      right: 62px;
+      padding-top: 10px;
+      border-top: 1px solid #aaa8b6;
+      color: #696775;
+      font-size: 12px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 84px;
+      line-height: 1.06;
+      letter-spacing: -5px;
+    }
+    h2 {
+      font-size: 41px;
+      letter-spacing: -1.4px;
+      line-height: 1.3;
+      margin: 30px 0 10px;
+    }
+    h3 {
+      font-size: 21px;
+      line-height: 1.4;
+      margin-bottom: 7px;
+    }
+    p {
+      color: #595766;
+      line-height: 1.7;
+    }
+    b {
+      font-weight: 650;
+    }
+    a {
+      color: inherit;
+      text-underline-offset: 4px;
+    }
+    .kicker {
+      font-size: 18px;
+      max-width: 930px;
+    }
+    .ink {
+      background: #13111c;
+      color: #f7f7f8;
+    }
+    .ink p,
+    .ink footer {
+      color: #b9b5c7;
+    }
+    .ink footer {
+      border-color: #494753;
+    }
+    .ink header,
+    .tint {
+      color: #bbdfcb;
+    }
+    .label {
+      color: #6b617d;
+      margin-bottom: 10px;
+    }
+    .ink .label {
+      color: #bbdfcb;
+    }
+    .cover {
+      display: grid;
+      grid-template-columns: 1fr 470px;
+      gap: 40px;
+      align-items: center;
+      height: 612px;
+    }
+    .cover h2 {
+      font-size: 32px;
+      margin: 26px 0 20px;
+    }
+    .cover p {
+      max-width: 440px;
+      font-size: 19px;
+    }
+    .cover small {
+      display: block;
+      margin-top: 65px;
+      color: #a09db0;
+    }
+    .screen {
+      background: #33323e;
+      border-radius: 24px;
+      padding: 14px;
+      position: relative;
+      aspect-ratio: 1/1;
+      color: #f7f7f8;
+      overflow: hidden;
+      isolation: isolate;
+    }
+    .screen:before,
+    .screen:after {
+      content: "";
+      position: absolute;
+      background: #1b1926;
+      top: 14px;
+      bottom: 14px;
+      width: 8%;
+      border-radius: 13px;
+      z-index: -1;
+    }
+    .screen:before {
+      left: -6%;
+    }
+    .screen:after {
+      right: -6%;
+    }
+    .term {
+      background: #13111c;
+      border: 1.5px solid #b4afcd;
+      border-radius: 13px;
+      height: 100%;
+      padding: 18px 20px;
+      margin: 0 3%;
+      font:
+        15px/1.68 Menlo,
+        monospace;
+      overflow: hidden;
+      position: relative;
+    }
+    .term .row {
+      font:
+        600 13px/1.4 Menlo,
+        monospace;
+      padding-bottom: 14px;
+      margin-bottom: 17px;
+      border-bottom: 1px solid #33323e;
+      color: #bbb7cb;
+    }
+    .term em {
+      color: #b5d8c3;
+      font-style: normal;
+    }
+    .term .quiet {
+      color: #aaa6bb;
+    }
+    .term .cursor {
+      display: inline-block;
+      width: 9px;
+      height: 17px;
+      vertical-align: middle;
+      background: #bbdfcb;
+    }
+    .term .bottom {
+      position: absolute;
+      bottom: 17px;
+      left: 20px;
+      right: 20px;
+      color: #a09db0;
+      font-size: 12px;
+    }
+    .notch {
+      font-size: 12px;
+      color: #aaa6bb;
+      letter-spacing: 3px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 38px;
+    }
+    .three {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .block {
+      border-top: 1px solid #bbb8bf;
+      padding: 15px 0 0;
+      margin-top: 25px;
+    }
+    .block p {
+      font-size: 16px;
+    }
+    .box {
+      background: #e9e8e4;
+      padding: 22px 24px;
+      border-radius: 8px;
+    }
+    .box p {
+      font-size: 16px;
+    }
+    .invert {
+      background: #272534;
+      color: #f7f7f8;
+    }
+    .invert p,
+    .invert .label {
+      color: #c1bdce;
+    }
+    .note {
+      border-left: 3px solid #837895;
+      padding: 3px 0 3px 18px;
+      font-size: 16px;
+      margin-top: 25px;
+    }
+    .demo {
+      display: grid;
+      grid-template-columns: 466px 1fr;
+      gap: 42px;
+      align-items: center;
+      margin-top: 23px;
+    }
+    .demo .screen {
+      width: 466px;
+    }
+    .demo .block {
+      margin: 16px 0 0;
+      padding-top: 12px;
+    }
+    .demo p {
+      font-size: 16px;
+    }
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 13px 0;
+    }
+    button,
+    kbd {
+      border-radius: 6px;
+      border: 1px solid #aba7b8;
+      cursor: pointer;
+      background: #f6f5f0;
+      color: #292735;
+      padding: 10px 6px;
+      font-weight: 600;
+      line-height: 1.4;
+      font-family: inherit;
+      font-size: 15px;
+    }
+    button:hover,
+    button:focus-visible {
+      background: #33323e;
+      color: white;
+    }
+    #feedback {
+      color: #524563;
+      font-weight: 600;
+      min-height: 53px;
+      line-height: 1.5;
+      font-size: 16px;
+    }
+    .shade {
+      position: absolute;
+      inset: 0;
+      background: #13111ce6;
+      display: grid;
+      place-items: center;
+      z-index: 5;
+    }
+    .shade > div {
+      max-height: 95%;
+      overflow: auto;
+      width: 81%;
+      background: #242230;
+      border: 1px solid #777388;
+      border-radius: 15px;
+      padding: 20px;
+    }
+    .opt {
+      padding: 9px 12px;
+      border-radius: 7px;
+      margin-top: 5px;
+      font-size: 17px;
+    }
+    .sel {
+      background: #545260;
+      color: white;
+    }
+    .print {
+      display: none;
+    }
+    .ball {
+      position: relative;
+      width: 235px;
+      height: 235px;
+      margin: 12px auto;
+      border: 1px solid #807a96;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+    }
+    .ball span {
+      position: absolute;
+      font-size: 15px;
+      border-radius: 6px;
+      padding: 5px 9px;
+    }
+    .ball span:nth-child(1) {
+      top: 12px;
+    }
+    .ball span:nth-child(2) {
+      right: 6px;
+    }
+    .ball span:nth-child(3) {
+      bottom: 12px;
+    }
+    .ball span:nth-child(4) {
+      left: 6px;
+    }
+    .ball strong {
+      color: #bbdfcb;
+      font-size: 22px;
+    }
+    .map {
+      margin-top: 25px;
+      display: grid;
+      gap: 9px;
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .map div {
+      padding: 15px 18px;
+      background: #262432;
+      border: 1px solid #4b4959;
+      border-radius: 7px;
+    }
+    .map b {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 19px;
+    }
+    .map p {
+      font-size: 15px;
+    }
+    .map .wide {
+      grid-column: 1/-1;
+      background: #393748;
+      display: flex;
+      align-items: center;
+      gap: 30px;
+    }
+    .map .wire {
+      grid-column: 1/-1;
+      padding: 0;
+      border: 0;
+      background: none;
+      text-align: center;
+      font:
+        14px/1.6 Menlo,
+        monospace;
+      color: #bbdfcb;
+    }
+    .flow {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin: 25px 0 18px;
+    }
+    .flow b {
+      flex: 1;
+      border: 1px solid #aba7b8;
+      text-align: center;
+      padding: 13px 3px;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+    .flow i {
+      color: #827590;
+      font-style: normal;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 20px;
+      font-size: 16px;
+      line-height: 1.55;
+    }
+    th,
+    td {
+      text-align: left;
+      vertical-align: top;
+      padding: 9px 10px;
+      border-bottom: 1px solid #cbc9cf;
+    }
+    th {
+      font-size: 14px;
+      color: #70697f;
+    }
+    td:first-child {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    td:last-child {
+      color: #565262;
+    }
+    .small {
+      font-size: 14px;
+    }
+    .spec {
+      display: flex;
+      gap: 22px;
+      align-items: flex-start;
+      margin-top: 20px;
+    }
+    .spec > strong {
+      font:
+        500 25px Menlo,
+        monospace;
+      color: #786a8a;
+    }
+    .spec h3 {
+      font-size: 19px;
+    }
+    .spec p {
+      font-size: 16px;
+    }
+    .arc {
+      display: flex;
+      gap: 8px;
+      height: 140px;
+      padding: 12px;
+      background: #33323e;
+      margin: 17px 0 11px;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .arc div {
+      flex: 1;
+      background: #13111c;
+      color: #a09db0;
+      border-radius: 6px;
+      padding: 11px;
+      font:
+        13px/1.8 Menlo,
+        monospace;
+    }
+    .arc .on {
+      flex: 3;
+      color: #f7f7f8;
+      outline: 1px solid #d2cbe8;
+    }
+    .arc .sliver {
+      flex: 0 0 9px;
+      padding: 0;
+    }
+    .arc .on:after {
+      content: "";
+      width: 37%;
+      display: block;
+      height: 5px;
+      margin-top: 12px;
+      background: #bbdfcb;
+    }
+    .arc .on.widecol {
+      flex: 1.35;
+    }
+    .arc span {
+      display: block;
+      width: 77%;
+      height: 5px;
+      background: #403e4d;
+      margin: 11px 0;
+    }
+    @media screen and (max-width: 1150px) {
+      main {
+        transform-origin: top left;
+        margin: 0 auto;
+        zoom: var(--scale, 1);
+      }
+    }
+    .meter {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      align-items: center;
+      margin-top: 12px;
+      font-size: 16px;
+    }
+    .meter div {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #cfdfd5;
+      color: #214536;
+      font:
+        600 16px Menlo,
+        monospace;
+      padding-right: 0;
+      text-indent: 14px;
+      overflow: hidden;
+      border-radius: 5px;
+    }
+    .meter div:after {
+      content: "";
+      width: 0;
+    }
+    .meter span {
+      display: inline-block;
+      color: #fff;
+      padding: 10px 0;
+      background: #393748;
+    }
+    .meter div {
+      justify-content: flex-start;
+    }
+    .meter span {
+      margin-right: 14px;
+    }
+    @page {
+      size: 1120px 790px;
+      margin: 0;
+    }
+    @media print {
+      body,
+      main,
+      section {
+        margin: 0;
+      }
+      main {
+        width: 1120px;
+      }
+      body {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .web {
+        display: none;
+      }
+      .print {
+        display: block;
+      }
+      a {
+        text-decoration: none;
+      }
+    }
+  </style>
+  <main>
+    <section class="ink">
+      <header>
+        <span>AB / WM</span>
+        <span>产品设计评审稿　·　01</span>
+      </header>
+      <div class="body cover">
+        <div>
+          <div class="label">WAYLAND　/　NIRI　　+　　AB</div>
+          <h1>AB WM</h1>
+          <h2>从一张图，到一份新稿</h2>
+          <p>
+            选一张图，交给全局助手排版。你接手改标题，它再按新标题导出。每个结果都留在你能继续操作的应用里。
+          </p>
+          <small>设计提案　0.2　　/　　RG CUBE XX　→　LINUX</small>
+        </div>
+        <div class="screen">
+          <div class="term">
+            <div class="row">
+              <span>02　/　03　　图像查看器</span>
+              <span>山脊.svg</span>
+            </div>
+            <div class="art"></div>
+            <div class="bottom">‹　文件　　　　　　　　　终端　›</div>
+          </div>
+        </div>
+      </div>
+      <footer>
+        <span>01　/　产品方向</span>
+        <span>界面示意　·　屏幕内容为模拟数据</span>
+      </footer>
+    </section>
+    <section>
+      <header>
+        <span>AB / WM</span>
+        <span>01　　DESIGN PRINCIPLES</span>
+      </header>
+      <div class="body">
+        <h2>人在应用之间走，工作接得上</h2>
+        <p class="kicker">
+          图形应用与终端平等。用手柄或键盘选中对象，从任意一列唤起全局助手。人和助手接着同一份草稿工作。
+        </p>
+        <div class="grid">
+          <div>
+            <div class="spec">
+              <strong>01</strong>
+              <div>
+                <h3>位置稳定，焦点明确</h3>
+                <p>
+                  没有窗口时直接显示启动器。新任务沿水平方向展开，旧窗口保持原宽。全览用于跨列定位，返回时保留原选择。
+                </p>
+              </div>
+            </div>
+            <div class="spec">
+              <strong>02</strong>
+              <div>
+                <h3>高频动作交给肌肉记忆</h3>
+                <p>
+                  一按切列，两肩一起按才进入圆盘。全局动作保持一致，应用快捷键跟随焦点。功能能直接到达，就少开一层菜单。
+                </p>
+              </div>
+            </div>
+            <div class="spec">
+              <strong>03</strong>
+              <div>
+                <h3>让用户看见输入会落在哪里</h3>
+                <p>
+                  焦点指示当前在哪里，勾选标明要处理哪些对象。助手引用已有结果时显示来源。用户手动修改后，旧预览停止生效。
+                </p>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="arc">
+              <div class="sliver"></div>
+              <div class="on">
+                02 / 查看
+                <span></span>
+                <span style="width: 53%"></span>
+              </div>
+              <div class="sliver"></div>
+            </div>
+            <p class="small">掌机　·　单列接近满宽，邻窗只留窄边。优先保证字宽。</p>
+            <div class="arc">
+              <div>
+                01 / 文件
+                <span></span>
+                <span></span>
+              </div>
+              <div class="on widecol">
+                02 / 查看
+                <span></span>
+                <span></span>
+              </div>
+              <div>
+                03 / 终端
+                <span></span>
+                <span></span>
+              </div>
+            </div>
+            <p class="small">外接显示器　·　同时看多列，保持肩键方向和任务顺序。</p>
+          </div>
+        </div>
+        <div class="note">
+          <b>视觉取舍</b>
+          　沿用 AB
+          的暗色工作面、细描边、等宽正文和灰紫层次。浅绿只标成功，焦点同时用边线和标题表达。窄屏不常驻任务栏，切换时短暂提示位置。提供减少动画选项。
+        </div>
+      </div>
+      <footer>
+        <span>02　/　空间与品味</span>
+        <span>方向焦点　/　应用动作　/　全局助手</span>
+      </footer>
+    </section>
+    <style>
+      .art svg {
+        width: 100%;
+        display: block;
+        margin-top: 12%;
+      }
+      .file {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        line-height: 2.6;
+        padding: 0 9px;
+        border-radius: 6px;
+      }
+      .file i {
+        color: #c1bdce;
+        font-size: 12px;
+        font-style: normal;
+      }
+      .mini {
+        height: 171px;
+        display: grid;
+        place-items: center;
+        background: #33323e;
+        border-radius: 7px;
+        color: white;
+        padding: 14px;
+      }
+      .mini .ball {
+        zoom: 0.59;
+        margin: 0;
+      }
+      .mini > div {
+        width: 100%;
+        font-size: 15px;
+      }
+      .mini .ball {
+        width: 235px;
+      }
+      .mini .opt {
+        font-size: 14px;
+        padding: 5px 9px;
+      }
+      .mini .sel {
+        background: #726b86;
+      }
+      .mini .label {
+        color: #bbdfcb;
+        margin-bottom: 6px;
+      }
+      .mini + h3 {
+        margin-top: 12px;
+      }
+      .fine {
+        font:
+          13px/1.6 Menlo,
+          monospace;
+      }
+    </style>
+    <section>
+      <header>
+        <span>AB / WM</span>
+        <span>02　　INTERACTION STUDY</span>
+      </header>
+      <div class="body">
+        <h2>三个应用，同一份工作</h2>
+        <p class="kicker">
+          从左到右是文件管理器、图像查看器和终端。肩键只移动焦点，应用各自保留选中项、缩放和工作目录。
+        </p>
+        <div class="demo" id="demo">
+          <div class="screen" id="display"></div>
+          <div>
+            <div class="label">720 × 720　/　操作模型</div>
+            <div class="web">
+              <h3>试试把这张图做成新稿</h3>
+              <p>
+                按 R 交给助手排版，按 A 改标题，再按 R 导出。B
+                撤销本次导出。演示使用预设意图，无录音、模型调用或文件写入。
+              </p>
+              <div class="keys">
+                <button data-key="left">LB　上一列</button>
+                <button data-key="overview">全览</button>
+                <button data-key="right">RB　下一列</button>
+                <button data-key="up">↑　上一项</button>
+                <button data-key="accept">A　确认</button>
+                <button data-key="down">↓　下一项</button>
+                <button data-key="wheel">双肩　圆盘</button>
+                <button data-key="back">B　返回</button>
+                <button data-key="talk">RT　助手</button>
+              </div>
+              <div class="row">
+                <div id="feedback" role="status"></div>
+                <button data-key="empty" style="min-width: 78px">工作区</button>
+                <button data-key="reset" style="min-width: 57px">复位</button>
+              </div>
+            </div>
+            <div class="print">
+              <h3>01　选定一张图</h3>
+              <p>
+                从文件管理器打开山脊.svg。在查看器按住右扳机，说“用这张图做一页封面”。全局助手把带有图片的草稿放进编辑器。
+              </p>
+              <div class="block">
+                <h3>02　手动改完，继续说</h3>
+                <p>
+                  你把标题改成“暮色”，接着说“导出这一版”。文件管理器选中暮色.pdf，草稿仍在。撤销只移除本次导出的副本。
+                </p>
+              </div>
+            </div>
+            <div class="block">
+              <h3>方向焦点与应用动作</h3>
+              <p>← → 切列，↑ ↓ 选项，Enter 确认，Esc 返回。O 全览，W 圆盘，L 体验空工作区。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer>
+        <span>03　/　交互原型</span>
+        <span>HTML 可操作　·　按键含义为待验证提案</span>
+      </footer>
+    </section>
+    <section>
+      <header>
+        <span>AB / WM</span>
+        <span>03　　INPUT &amp; FOCUS</span>
+      </header>
+      <div class="body">
+        <h2>每次输入只做一件事</h2>
+        <p class="kicker">
+          先判断当前谁在接收输入。打开圆盘时，方向键只移动菜单焦点。菜单取消后，原应用收不到这次松键。
+        </p>
+        <div class="flow">
+          <b>手柄 / 键盘</b>
+          <i>→</i>
+          <b>识别组合与松键</b>
+          <i>→</i>
+          <b>当前浮层优先</b>
+          <i>→</i>
+          <b>桌面全局动作</b>
+          <i>→</i>
+          <b>应用动作</b>
+        </div>
+        <div class="three">
+          <div>
+            <div class="mini">
+              <div>
+                <div class="label">在右侧新建　＋</div>
+                <div class="opt sel">文件管理器</div>
+                <div class="opt">图像查看器</div>
+                <div class="opt">终端</div>
+              </div>
+            </div>
+            <h3>肩键　·　切列 / 新建</h3>
+            <p class="small">
+              单肩松开切一列，到边停住。已在边界时同向双击才开启动器。按 B 退出，焦点和窗口数量不变。
+            </p>
+          </div>
+          <div>
+            <div class="mini">
+              <div class="ball">
+                <span class="sel">放大</span>
+                <span>适应</span>
+                <span>缩小</span>
+                <span>原寸</span>
+                <strong>查看</strong>
+              </div>
+            </div>
+            <h3>双肩　·　调出圆盘</h3>
+            <p class="small">
+              双肩同时按下就取消单键动作。摇杆指向动作，回中松开取消。松开只执行一次。危险动作额外确认。
+            </p>
+          </div>
+          <div>
+            <div class="mini">
+              <div>
+                <div class="label">全局助手　→　编辑器</div>
+                <div class="opt">用这张图做一页封面</div>
+                <div class="opt sel">草稿已打开　·　可改标题</div>
+              </div>
+            </div>
+            <h3>右扳机　·　按住说话</h3>
+            <p class="small">
+              右扳机和键盘入口调用同一个助手。结合当前选择理解指代，动作落在目标应用。涉及覆盖、外发或不可撤销时先确认。
+            </p>
+          </div>
+        </div>
+        <div class="note">
+          <b>全览与退出</b>
+          　掌机先用 Select 打开全览，Start
+          打开系统菜单。关闭应用通过菜单明确选择，交给应用处理未保存内容。游戏或模拟器可切换手柄直通，预留退出组合并验证没有双重输入。
+        </div>
+      </div>
+      <footer>
+        <span>04　/　交互流程图</span>
+        <span>初始双击窗口 350 ms　·　可调整</span>
+      </footer>
+    </section>
+    <section class="ink">
+      <header>
+        <span>AB / WM</span>
+        <span>04　　SYSTEM BOUNDARIES</span>
+      </header>
+      <div class="body">
+        <h2>窗口状态以 niri 为准</h2>
+        <p class="kicker">
+          直接采用上游 niri。窗口顺序、工作区和实际焦点都向它查询。AB
+          订阅变化，提供手柄操作和短暂出现的桌面界面。
+        </p>
+        <div class="map">
+          <div>
+            <b>文件 / 浏览 / 编辑</b>
+            <p>原生图形应用，保留各自的菜单和快捷键</p>
+          </div>
+          <div>
+            <b>终端 / TUI</b>
+            <p>foot 可单独启动，程序内语义按需接入</p>
+          </div>
+          <div>
+            <b>新稿与导出副本</b>
+            <p>分别保存来源和版本，撤销只影响对应变更</p>
+          </div>
+          <div class="wire">↕　Wayland 窗口与原生输入　↕</div>
+          <div class="wide">
+            <b>niri</b>
+            <p>列布局　 /　 焦点　 /　 工作区　 /　 多屏输出　 /　 合成与呈现　 /　 全览</p>
+          </div>
+          <div class="wire">↑　动作请求　　│　　↓　事件流与状态　　│　　↕　原生浮层</div>
+          <div>
+            <b>AB 输入</b>
+            <p>设备映射、热插拔、组合仲裁、应用配置</p>
+          </div>
+          <div>
+            <b>AB 交互</b>
+            <p>启动器、圆盘、方向焦点、应用内反馈</p>
+          </div>
+          <div>
+            <b>全局助手</b>
+            <p>结合选择解释指令，经授权调用应用接口并核验结果</p>
+          </div>
+          <div class="wide">
+            <b>Linux</b>
+            <p>logind / udev　·　DRM / KMS / Mesa　·　PipeWire　·　硬件电源管理</p>
+          </div>
+        </div>
+        <p class="small" style="margin-top: 18px">
+          主会话只启用原生
+          Wayland。发行版适配负责安装与会话注册，设备配置负责键位、屏幕和功耗。优先使用公开
+          IPC，必要时向上游提案。
+        </p>
+      </div>
+      <footer>
+        <span>05　/　职责框架图</span>
+        <span>niri　·　KDL 配置　/　IPC 事件流</span>
+      </footer>
+    </section>
+    <section>
+      <header>
+        <span>AB / WM</span>
+        <span>05　　SCOPE &amp; VALIDATION</span>
+      </header>
+      <div class="body">
+        <h2>先验证跨应用操作</h2>
+        <p class="kicker">
+          找到图片，查看原图，用终端核对文件，再回到文件管理器。观察何时需要放下手柄。
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 17%">阶段</th>
+              <th style="width: 38%">交付范围</th>
+              <th>通过条件</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>00　系统基线</td>
+              <td>Debian 文本启动，图形栈保留。独立验证电量、休眠、联网与 SSH。</td>
+              <td>重启回到 tty1，SSH 可重连。记录可用内存、交换活动与空闲 CPU。</td>
+            </tr>
+            <tr>
+              <td>01　原生会话</td>
+              <td>从 TTY 手动启动 niri，打开图形文件管理器、查看器和 foot。</td>
+              <td>确认硬件渲染。三列能来回切换，旧窗口宽度不变。退出回到文本终端。</td>
+            </tr>
+            <tr>
+              <td>02　手柄闭环</td>
+              <td>切列、全览、启动器、圆盘、应用映射。仅靠方向键和明确动作完成导航。</td>
+              <td>连续 30 次组合键无误切。失焦、拔出、取消无残留动作。不可用动作说明原因。</td>
+            </tr>
+            <tr>
+              <td>03　全局助手</td>
+              <td>打开源图、生成新稿、手改标题、接续导出、撤销导出。</td>
+              <td>无聊天记录也能找到正确版本。导出失败保留手改，用户可重试。</td>
+            </tr>
+            <tr>
+              <td>04　发行验证</td>
+              <td>Debian ARM64 真机，Ubuntu 与 Fedora 分别做干净安装验证。</td>
+              <td>用户可选独立会话并正常退出，不替换原桌面。安装前核查发行版依赖和版本。</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="note">
+          <b>性能预算待测</b>
+          　以实测文本系统为基线，分开统计图形与应用开销。相同亮度、联网与后台服务下，分别测
+          TTY、niri、niri + AB、再开三应用。记录 60 秒均值与切换帧时间 P95，检查是否持续写卡交换。60 Hz
+          下每帧预算 16.7 ms。实测基线见附录。
+        </div>
+      </div>
+      <footer>
+        <span>06　/　验收路线</span>
+        <span>目标值　·　非真机实测结果</span>
+      </footer>
+    </section>
+    <section>
+      <header>
+        <span>AB / WM</span>
+        <span>06　　DESIGN REVIEW</span>
+      </header>
+      <div class="body">
+        <h2>桌面只保留工作现场</h2>
+        <p class="kicker">
+          设计决策已确定。用三个场景验收它们，分别检查从哪里开始、怎样抵达目标、如何接手结果。
+        </p>
+        <div class="three">
+          <div class="block">
+            <div class="label">A　/　工作区</div>
+            <h3>没有图标主页</h3>
+            <p>
+              进入空工作区，焦点落在启动器第一项。启动应用后直接进入内容。关闭最后一扇窗口，启动器再次出现。已有工作区保留原焦点。
+            </p>
+          </div>
+          <div class="block">
+            <div class="label">B　/　输入</div>
+            <h3>完全取消指针模式</h3>
+            <p>
+              手柄和键盘沿可见焦点移动。圆盘列出当前可做的动作。遇到只有拖拽或坐标点击的功能，寻求应用接口，暂不可用时清楚说明。
+            </p>
+          </div>
+          <div class="block">
+            <div class="label">C　/　全局助手</div>
+            <h3>随时开口，原处接手</h3>
+            <p>
+              助手可以在多个应用间完成任务。查看、选择与授权各自独立。操作结束后，原图、可改的草稿、导出的文件都能直接找到。
+            </p>
+          </div>
+        </div>
+        <div class="box" style="margin-top: 22px">
+          <h3>向应用核实对象和版本</h3>
+          <p>
+            niri
+            提供窗口与焦点。应用接口提供文档、选择、版本和动作。执行前重新核对范围和权限，完成后读取真实结果。用户切到别处时，后台任务不得抢焦点，也不能把内容写进新窗口。未接入应用只承诺窗口级操作。
+          </p>
+        </div>
+        <div class="block">
+          <p class="small">交互稿以虚构数据模拟跨应用动作，尚未实现合成器接入、真实听写或模型调用。</p>
+          <p class="small">
+            上游资料　·　
+            <a href="https://github.com/niri-wm/niri">niri 项目</a>
+            　/　
+            <a href="https://docs.rs/niri-ipc/latest/src/niri_ipc/lib.rs.html">IPC 请求和事件</a>
+            　/　
+            <a href="https://niri-wm.github.io/niri/Configuration:-Miscellaneous.html">会话配置</a>
+            　/　
+            <a href="https://niri-wm.github.io/niri/Example-systemd-Setup.html">systemd 集成</a>
+            　/　
+            <a href="https://github.com/Handtop/handtop/blob/main/docs/desktop.md">Handtop 启动路径</a>
+          </p>
+        </div>
+      </div>
+      <footer>
+        <span>07　/　产品决策与资料</span>
+        <span>AB WM　/　0.2</span>
+      </footer>
+    </section>
+    <section>
+      <header>
+        <span>AB / WM</span>
+        <span>07　　HARDWARE BASELINE</span>
+      </header>
+      <div class="body">
+        <h2>RG CubeXX 实测基线</h2>
+        <p class="kicker">
+          Debian 13.8　/　ARM64　/　内核 7.2.0　/　系统识别内存 975 MiB。三次采样均通过 Wi-Fi 登录 SSH。
+        </p>
+        <div class="box" style="margin-top: 22px">
+          <div class="row">
+            <h3>整机内存快照</h3>
+            <span class="small">深色　已用　　　浅色　可用　　　单位 MiB</span>
+          </div>
+          <div class="meter">
+            <b>原桌面运行</b>
+            <div>
+              <span style="width: 37.23%">363</span>
+              611
+            </div>
+          </div>
+          <div class="meter">
+            <b>结束桌面会话</b>
+            <div>
+              <span style="width: 22.67%">221</span>
+              754
+            </div>
+          </div>
+          <div class="meter">
+            <b>精简重启后</b>
+            <div>
+              <span style="width: 19.18%">187</span>
+              788
+            </div>
+          </div>
+          <p class="small" style="margin-top: 15px">
+            用 free -m 的 used 与 available 读数，整数取整可能差 1 MiB。可用内存增加 177
+            MiB。各次启动时长和后台任务不同，差值包含服务、应用与重启影响。
+          </p>
+        </div>
+        <div class="three">
+          <div class="block">
+            <div class="label">01　/　默认启动</div>
+            <h3>直接进入 tty1</h3>
+            <p>Wi-Fi 与 SSH 重连正常。随后 60 秒平均 CPU 空闲约 98.7%，无交换读写。末次已用 186 MiB。</p>
+          </div>
+          <div class="block">
+            <div class="label">02　/　显示测试</div>
+            <h3>720 × 720　·　60 Hz</h3>
+            <p>
+              临时 Sway 会话中成功打开 foot。渲染器为 Mali-G31（Panfrost），Mesa 25.0.7，OpenGL ES 3.1。
+            </p>
+          </div>
+          <div class="block">
+            <div class="label">03　/　仍需实测</div>
+            <h3>niri 和 AB 的增量</h3>
+            <p>
+              测试遇到直接扫描输出导入失败。刷新率只描述面板模式。动画帧时间、功耗、休眠唤醒仍需分别验证。
+            </p>
+          </div>
+        </div>
+      </div>
+      <footer>
+        <span>08　/　测试机附录</span>
+        <span>单台设备　·　不外推到其他发行版</span>
+      </footer>
+    </section>
+  </main>
+  <script>
+    const art =
+      '<svg viewBox="0 0 360 260" role="img" aria-label="日落山脊"><rect width="360" height="260" fill="#c6c2d8"/><circle cx="249" cy="83" r="42" fill="#f4dfbe"/><path d="M0 143 71 81 123 115 158 95 254 166 305 122 360 151V260H0" fill="#8985a0"/><path d="M0 173 99 145 171 181 292 118 360 98V260H0" fill="#545268"/><path d="M0 127 88 174 174 200 250 187 360 223V260H0" fill="#343348"/><path d="M0 232 95 199 143 208 210 221 360 182V260H0" fill="#252435"/><path d="M84 260Q210 239 190 230T234 213Q190 222 202 230T145 260" fill="#b3d5c3"/></svg>';
+    document.querySelector(".art").innerHTML = art;
+    // 仅模拟界面与动作。窗口身份和草稿版本独立于列的位置。
+    const apps = ["文件管理器", "图像查看器", "终端", "编辑器"];
+    const actions = [
+      ["打开", "属性", "刷新", "返回"],
+      ["放大", "适应", "缩小", "原寸"],
+      ["补全", "向右", "取消", "向左"],
+      ["改标题", "导出副本", "查看来源", "返回"],
+    ];
+    const display = document.getElementById("display"),
+      feedback = document.getElementById("feedback");
+    const win = (app) => ({ app, zoom: 1, file: 1 });
+    const workspace = () => ({ wins: [], at: 0, mode: "open", pick: 0, edge: "", stamp: 0, side: 1 });
+    let spaces, active, s, draft, output;
+    function reset() {
+      spaces = [workspace(), workspace()];
+      active = 0;
+      s = spaces[0];
+      s.wins = [win(0), win(1), win(2)];
+      s.at = 1;
+      s.mode = "";
+      draft = null;
+      output = null;
+    }
+    function files() {
+      return ["草图", "山脊.svg", "说明.md", ...(output ? [output.title + ".pdf"] : [])];
+    }
+    function opts(arr) {
+      return arr
+        .map((n, i) => '<div class="opt ' + (i === s.pick ? "sel" : "") + '">' + n + "</div>")
+        .join("");
+    }
+    function content(w) {
+      if (w.app === 0)
+        return (
+          files()
+            .map(
+              (n, i) =>
+                '<div class="file ' +
+                (i === w.file ? "sel" : "") +
+                '">' +
+                n +
+                "<i>" +
+                ["目录", "8 KB", "1 KB", "PDF"][i] +
+                "</i></div>",
+            )
+            .join("") + (output ? "<br><em>B　撤销最近导出</em>" : "")
+        );
+      if (w.app === 1)
+        return '<div class="art" style="transform:scale(' + w.zoom + ')">' + art + "</div>";
+      if (w.app === 2)
+        return '<em>~/图片</em><br>❯ du -h 山脊.svg<br>8.0K　山脊.svg<br><br>❯ <span class="cursor"></span>';
+      return draft
+        ? '<div class="row"><strong style="font-size:21px">' +
+            draft.title +
+            "</strong><em>版本 " +
+            draft.rev +
+            '</em></div><div style="width:69%;margin:auto">' +
+            art +
+            "</div><br>A 改标题　 R 导出副本"
+        : '<span class="quiet">空白稿件</span><br>R　用山脊.svg 排版';
+    }
+    function draw(msg) {
+      const w = s.wins[s.at],
+        k = w?.app;
+      let html = "",
+        popup = "";
+      if (w) {
+        const label = ["~/图片", "山脊.svg", "local", "封面草稿"][k];
+        html =
+          '<div class="term"><div class="row"><span>' +
+          (s.at + 1) +
+          " / " +
+          s.wins.length +
+          "　" +
+          apps[k] +
+          "</span><span>" +
+          label +
+          "</span></div>" +
+          content(w) +
+          '<div class="bottom">' +
+          (s.at ? "‹ " + apps[s.wins[s.at - 1].app] : "左边界") +
+          "　　　" +
+          (s.at < s.wins.length - 1 ? apps[s.wins[s.at + 1].app] + " ›" : "右边界") +
+          "</div></div>";
+      }
+      if (s.mode === "wheel")
+        popup =
+          '<div class="label">圆盘　/　' +
+          apps[k] +
+          '</div><div class="ball">' +
+          actions[k]
+            .map((n, i) => '<span class="' + (i === s.pick ? "sel" : "") + '">' + n + "</span>")
+            .join("") +
+          "<strong>选择</strong></div>↑ ↓ 选择　 A 确认　 B 取消";
+      if (s.mode === "open" || s.mode === "overview") {
+        const menu = s.mode === "open" ? apps : s.wins.map((v, i) => i + 1 + "　" + apps[v.app]);
+        const heading = !w
+          ? "空工作区　/　启动应用"
+          : s.mode === "overview"
+            ? "窗口全览"
+            : "在" + (s.side > 0 ? "右" : "左") + "侧新建";
+        popup =
+          '<div class="label">' +
+          heading +
+          "</div>" +
+          opts(menu) +
+          "<br>↑ ↓ 选择　 A 确认" +
+          (w ? "　 B 取消" : "");
+      }
+      display.innerHTML = html + (popup ? '<div class="shade"><div>' + popup + "</div></div>" : "");
+      display.querySelector(".shade .sel")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      feedback.textContent = msg;
+    }
+    function show(app) {
+      let pos = s.wins.findIndex((w) => w.app === app);
+      if (pos < 0) {
+        if (s.wins.length >= 8) return false;
+        pos = s.at + 1;
+        s.wins.splice(pos, 0, win(app));
+      }
+      s.at = pos;
+      return true;
+    }
+    function exportCopy() {
+      if (!draft) return draw("先从查看器创建草稿。");
+      if (output && output.rev !== draft.rev)
+        return draw("旧副本已保留。请先到文件管理器按 B 撤销旧导出。");
+      if (!show(0)) return draw("演示已满八列，未创建副本。");
+      output = { ...draft };
+      s.wins[s.at].file = 3;
+      draw("文件已选中　" + output.title + ".pdf · 版本 " + output.rev + "。B 撤销导出。");
+    }
+    function assistant() {
+      const w = s.wins[s.at];
+      if (w.app === 3 && draft) return exportCopy();
+      if (w.app === 0 && w.file !== 1) return draw("此演示只为山脊.svg 排版，请先选中它。");
+      if (w.app === 2) return draw("终端未提供文档选择。请切到查看器或草稿。");
+      if (!show(3)) return draw("演示已满八列，未创建草稿。");
+      if (!draft) draft = { title: "山脊", rev: 1 };
+      draw("编辑器已定位到版本 " + draft.rev + "。A 手改标题，R 导出。");
+    }
+    function act(key) {
+      if (key === "reset") {
+        reset();
+        return draw("已复位，当前在图像查看器。");
+      }
+      if (key === "empty") {
+        s.edge = "";
+        if (s.wins.length) s.mode = "";
+        active = 1 - active;
+        s = spaces[active];
+        return draw(
+          s.wins.length ? "已回到工作区 " + (active + 1) + "。" : "直接选择应用。L 返回上个工作区。",
+        );
+      }
+      const w = s.wins[s.at],
+        k = w?.app,
+        now = performance.now();
+      if (key === "back") {
+        s.edge = "";
+        if (s.mode) {
+          if (w) s.mode = "";
+          return draw(w ? "已取消，原窗口保持不变。" : "没有窗口，请选应用或按 L 返回。");
+        }
+        if (k === 0 && output) {
+          const old = output;
+          output = null;
+          spaces.forEach((space) =>
+            space.wins.forEach((v) => {
+              if (v.file === 3) v.file = 1;
+            }),
+          );
+          return draw("已撤销 " + old.title + ".pdf，原图和草稿保留。");
+        }
+        return draw("当前没有待取消的动作。");
+      }
+      if (key === "left" || key === "right") {
+        if (s.mode) return draw("浮层接收输入，先按 B 返回。");
+        const d = key === "left" ? -1 : 1;
+        if (s.wins[s.at + d]) {
+          s.at += d;
+          s.edge = "";
+          return draw("已切到" + apps[s.wins[s.at].app] + "。");
+        }
+        if (s.edge === key && now - s.stamp <= 350) {
+          s.mode = "open";
+          s.pick = 0;
+          s.side = d;
+          s.edge = "";
+          return draw("在边界新建，按 B 可取消。");
+        }
+        s.edge = key;
+        s.stamp = now;
+        return draw("已到边界，双击同侧肩键打开启动器。");
+      }
+      s.edge = "";
+      if (!s.mode && key === "talk") return assistant();
+      if (!s.mode && ["wheel", "overview"].includes(key)) {
+        s.mode = key;
+        s.pick = key === "overview" ? s.at : 0;
+        return draw("用上下键选择，A 确认，B 取消。");
+      }
+      if (key === "up" || key === "down") {
+        const n = key === "up" ? -1 : 1;
+        if (s.mode) {
+          const len = s.mode === "overview" ? s.wins.length : 4;
+          s.pick = (s.pick + n + len) % len;
+        } else if (k === 0) w.file = (w.file + n + files().length) % files().length;
+        return draw(s.mode ? "A 确认，B 返回。" : "焦点仍在" + apps[k] + "。");
+      }
+      if (key !== "accept") return draw("请先完成或取消当前选择。");
+      const m = s.mode;
+      s.mode = "";
+      if (m === "open") {
+        if (s.wins.length >= 8) return draw("演示最多八列，请复位。");
+        if (s.wins.length && s.side > 0) s.at++;
+        s.wins.splice(s.at, 0, win(s.pick));
+        return draw("已打开" + apps[s.pick] + "。");
+      }
+      if (m === "overview") {
+        s.at = s.pick;
+        return draw("已跳到选中列。");
+      }
+      if (m === "wheel") {
+        if (k === 1) {
+          w.zoom = [1.3, 1, 0.75, 1][s.pick];
+          return draw("图像已调整。");
+        }
+        if (k === 3 && s.pick === 1) return exportCopy();
+        if (k === 3 && s.pick === 2) {
+          return draw(show(1) ? "已定位到源图。" : "演示已满八列。");
+        }
+        if (s.pick !== 0 || k === 2)
+          return draw("示意动作「" + actions[k][s.pick] + "」，没有发出真实输入。");
+      }
+      if (k === 0 && w.file === 1) return draw(show(1) ? "已打开山脊.svg。" : "演示已满八列。");
+      if (k === 1) {
+        w.zoom = w.zoom === 1 ? 1.3 : 1;
+        return draw(w.zoom === 1 ? "已适应窗口。" : "已放大。");
+      }
+      if (k === 3 && draft) {
+        draft.title = draft.title === "山脊" ? "暮色" : "山脊";
+        draft.rev++;
+        return draw("手动改为「" + draft.title + "」。R 导出当前版本。");
+      }
+      return draw("演示未接入此动作。");
+    }
+    reset();
+    draw("当前为模拟界面。可用 ← → 切列。");
+    document.querySelectorAll("[data-key]").forEach((b) => (b.onclick = () => act(b.dataset.key)));
+    window.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const key = {
+        arrowleft: "left",
+        arrowright: "right",
+        arrowdown: "down",
+        arrowup: "up",
+        a: "accept",
+        b: "back",
+        enter: "accept",
+        escape: "back",
+        o: "overview",
+        w: "wheel",
+        r: "talk",
+        l: "empty",
+      }[e.key.toLowerCase()];
+      const r = display.getBoundingClientRect();
+      if (!key || r.bottom < 0 || r.top > innerHeight || e.target.matches("a")) return;
+      if (e.key === "Enter" && e.target.matches("button:focus-visible")) return;
+      e.preventDefault();
+      act(key);
+    });
+    function fit() {
+      document.documentElement.style.setProperty("--scale", Math.min(1, innerWidth / 1120));
+    }
+    fit();
+    window.addEventListener("resize", fit);
+  </script>
+</html>
