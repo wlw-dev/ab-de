@@ -5,7 +5,7 @@ from copy import deepcopy
 import secrets
 import time
 
-from ab_values import accepts, normalize, require, resolve
+from ab_de_values import accepts, normalize, require, resolve
 
 
 @dataclass(frozen=True)
@@ -240,6 +240,7 @@ class Broker:
             )
             if run["type"] == "sequence":
                 results = []
+                names = {s["id"]: i for i, s in enumerate(run["steps"]) if "id" in s}
                 for step, child in zip(run["steps"], node["children"]):
                     guard()
                     if results:
@@ -256,12 +257,51 @@ class Broker:
                         k: resolve(v, args, state, results)
                         for k, v in step["args"].items()
                     }
+                    for k, ref in step["args"].items():
+                        if type(ref) is not dict or "step" not in ref:
+                            continue
+                        prev = node["children"][ref["step"]]
+                        declared = prev["spec"]["returns"][ref["field"]]
+                        needed = child["spec"]["parameters"][k]
+                        if (
+                            needed.get("resource") == "file"
+                            and declared.get("resource") != "file"
+                        ):
+                            require(
+                                declared.get("carrier") == "file" and not target.remote,
+                                "不能转换资源",
+                            )
+                            producer = self.adapter(
+                                targets[prev["id"]], prev["spec"]["run"]["executor"]
+                            )
+                            require(
+                                hasattr(producer, "file_view")
+                                and producer
+                                is self.adapter(
+                                    targets[child["id"]],
+                                    child["spec"]["run"]["executor"],
+                                ),
+                                "跨执行器资源",
+                            )
+                            bound[k] = producer.file_view(
+                                bound[k],
+                                token,
+                                targets[prev["id"]],
+                                targets[child["id"]],
+                            )
                     output = visit(child, bound)
                     if output is None:
                         return None
                     results.append(output)
                 returns = spec.get("returns", {})
-                return normalize(returns, {name: results[-1][name] for name in returns})
+                projected = {}
+                for name, t in returns.items():
+                    if "from" in t:
+                        step, key = t["from"]
+                        projected[name] = results[names[step]][key]
+                    else:
+                        projected[name] = results[-1][name]
+                return normalize(returns, projected)
             adapter = self.adapter(target, run["executor"])
             if hasattr(adapter, "bind"):
                 adapter = adapter.bind(node, token)
@@ -311,6 +351,7 @@ class Broker:
             guard()
             output = normalize(spec["returns"], delivery.outputs)
             entry["verification"] = "verified"
+            entry["outputs"] = deepcopy(output)
             return output
 
         try:
@@ -337,6 +378,10 @@ class Broker:
                 and receipt["steps"][-1]["delivered"] is not False
             ):
                 receipt["status"] = "unknown"
+        except FileExistsError:
+            receipt.update(status="failed", reason="同名文件已存在，未覆盖")
+        except PermissionError:
+            receipt.update(status="failed", reason="无法读写所选目录，请检查权限")
         except OSError:
             receipt["status"] = "failed"
         if not receipt["delivered"] and any(

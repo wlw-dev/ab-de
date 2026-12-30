@@ -1,0 +1,15 @@
+{
+  "name": "暖阳",
+  "extends": "sunbaked",
+  "style": {
+    "radius": 20,
+    "panelRadius": 26,
+    "windowRadius": 24,
+    "voiceRadius": 30,
+    "frame": "soft",
+    "header": "plain",
+    "font": "sans",
+    "icons": "symbolic",
+    "meter": "wave"
+  }
+}

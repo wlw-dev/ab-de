@@ -16,6 +16,10 @@ actions:
     label: 打开
     when: {}
     run: {type: app.action, name: open}
+  input.x:
+    label: 桌面快捷动作
+    when: {}
+    run: {type: app.action, name: shortcuts}
   input.b:
     label: 取消
     when: {}
@@ -27,6 +31,8 @@ bindings:
   action: input.down
 - trigger: {kind: press, key: A}
   action: input.a
+- trigger: {kind: press, key: X}
+  action: input.x
 - trigger: {kind: press, key: B}
   action: input.b
 ---

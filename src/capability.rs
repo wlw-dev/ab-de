@@ -3,7 +3,7 @@ use super::{
     Event, focused,
     terminal::{Target, Terminals},
 };
-use ab_core::{Catalog, Recipe};
+use ab_core::{Caller, Catalog, Recipe};
 use serde_json::{Value, json};
 use std::sync::{
     Arc,
@@ -18,13 +18,20 @@ use std::{
 };
 
 const BRIDGE: &str = "ab.bridge@1";
+fn manual_method(method: &str) -> bool {
+    matches!(
+        method,
+        "input.key" | "app.close" | "document.save" | "document.recent"
+    )
+}
+
 const DIRECT: &str = "wayland@1";
 fn deny() -> io::Error {
     io::Error::other("动作或状态不可用")
 }
 
 pub fn state(app: &Recipe, terms: &Terminals, t: &Target) -> Value {
-    let mut out = json!({});
+    let out = json!({});
     let Some(link) = terms.connection(app, t, "state.get") else {
         return out;
     };
@@ -40,15 +47,12 @@ pub fn state(app: &Recipe, terms: &Terminals, t: &Target) -> Value {
         return out;
     }
     if let Ok(sample) = link.request(json!({"method":"state.get","fields":names})) {
-        for (name, f) in fields {
-            let key = f["field"].as_str().unwrap();
-            if f["provider"] == BRIDGE
-                && link.provides(key)
-                && ab_core::capability::accepts(f, &sample["state"][key])
-            {
-                out[name] = sample["state"][key].clone()
-            }
+        let mut samples = json!({});
+        for field in names {
+            let key = field.as_str().unwrap();
+            samples[BRIDGE][key] = sample["state"][key].clone();
         }
+        return app.project_state(&samples);
     }
     out
 }
@@ -83,7 +87,9 @@ pub fn writable(app: &Recipe, terms: &Terminals, t: Option<&Target>, state: &Val
     };
     actions.next().is_none()
         && a["run"]["method"] == "input.text"
-        && app.prepare(name, &json!({}), state, false).is_ok()
+        && app
+            .prepare_action(name, &json!({}), state, Caller::Manual)
+            .is_ok()
         && match t {
             Some(t) => {
                 a["run"]["executor"] == BRIDGE && terms.connection(app, t, "input.text").is_some()
@@ -130,21 +136,27 @@ fn dispatch(
     name: &str,
     terms: &Terminals,
     t: &Target,
+    document: Option<&Value>,
 ) -> io::Result<impl FnOnce() -> io::Result<()> + Send + 'static> {
     let action = app.action(name).ok_or_else(deny)?;
     let run = &action["run"];
     let method = run["method"].as_str().ok_or_else(deny)?;
-    if run["executor"] != BRIDGE
-        || !matches!(method, "input.key" | "app.close")
-        || action["parameters"] != json!({})
-    {
+    if run["executor"] != BRIDGE || !manual_method(method) || action["parameters"] != json!({}) {
         return Err(deny());
     }
     let link = terms.connection(app, t, method).ok_or_else(deny)?;
     if link.pull() {
         return Err(deny());
     }
-    let required = require_fields(app, action)?;
+    let mut required = require_fields(app, action)?;
+    if let Some(state) = document {
+        // 将确认过的缓冲区及修订号交给桥接端，在实际写入或退出时再次核验。
+        for field in ["buffer", "tick", "modified"] {
+            if let Some(value) = state.get(field) {
+                required[field] = value.clone();
+            }
+        }
+    }
     let req = json!({"method":method,"key":run["key"],"require":required});
     let focus = terms.focus.clone();
     let epoch = focus.load(Ordering::Acquire);
@@ -185,6 +197,97 @@ fn dispatch(
     })
 }
 
+/// 只调用已声明的手动动作。任何一步未获回执时保留终端，禁止回退到关掉外层窗口。
+pub fn close_document(
+    app: &Recipe,
+    terms: &Terminals,
+    target: &Target,
+    before: &Value,
+    save: bool,
+) -> io::Result<()> {
+    let send = |method: &str, current: &Value| {
+        let action = app
+            .available_actions(current, Caller::Manual)
+            .find(|candidate| {
+                app.action(candidate.id).is_some_and(|action| {
+                    let run = &action["run"];
+                    run["executor"] == BRIDGE
+                        && run["method"] == method
+                        && (method != "input.key" || run["key"] == "Escape")
+                })
+            })
+            .ok_or_else(deny)?;
+        dispatch(app, action.id, terms, target, Some(current))?()
+    };
+    let mut current = before.clone();
+    if current["mode"] == "insert" {
+        send("input.key", &current)?;
+        for delay in [8, 16, 32, 48] {
+            thread::sleep(Duration::from_millis(delay));
+            current = state(app, terms, target);
+            if current["mode"] == "normal" {
+                break;
+            }
+        }
+        if current["mode"] != "normal"
+            || current["buffer"] != before["buffer"]
+            || current["tick"] != before["tick"]
+        {
+            return Err(deny());
+        }
+    }
+    if save {
+        if current["modified"] != true {
+            return Err(deny());
+        }
+        send("document.save", &current)?;
+        current = state(app, terms, target);
+        if current["buffer"] != before["buffer"] || current["modified"] != false {
+            return Err(deny());
+        }
+    }
+    if current["modified"] == true {
+        return Err(deny());
+    }
+    send("app.close", &current)
+}
+
+/// 仅在用户打开面板时探测。真正执行仍走 manual 的目标与条件复核。
+pub fn available(app: &Recipe, name: &str, terms: &Terminals, target: Option<&Target>) -> bool {
+    let Some(a) = app.action(name) else {
+        return false;
+    };
+    let run = &a["run"];
+    if a["parameters"] != json!({}) {
+        return false;
+    }
+    match (run["executor"].as_str(), run["method"].as_str()) {
+        (Some(DIRECT), Some("input.key")) => direct_key(run).is_some(),
+        (Some(BRIDGE), Some(method)) => target
+            .and_then(|t| terms.connection(app, t, method))
+            .is_some_and(|c| {
+                if c.pull() {
+                    method == "terminal.exec"
+                        && terms.policy["apps"][&app.id]["commands"]
+                            .as_array()
+                            .is_some_and(|list| list.contains(&run["program"]))
+                } else {
+                    manual_method(method)
+                }
+            }),
+        _ => false,
+    }
+}
+
+fn direct_key(run: &Value) -> Option<&str> {
+    run["key"].as_str().filter(|key| {
+        matches!(
+            *key,
+            "Left" | "Right" | "Up" | "Down" | "Return" | "Escape" | "BackSpace" | "F10"
+        )
+    })
+}
+
 pub fn manual(
     app: &Recipe,
     name: &str,
@@ -194,22 +297,14 @@ pub fn manual(
 ) -> io::Result<()> {
     let a = app.action(name).ok_or_else(deny)?;
     let run = &a["run"];
-    if run["executor"] == BRIDGE
-        && matches!(run["method"].as_str(), Some("input.key" | "app.close"))
-    {
-        let send = dispatch(app, name, terms, t.ok_or_else(deny)?)?;
+    if run["executor"] == BRIDGE && run["method"].as_str().is_some_and(manual_method) {
+        let send = dispatch(app, name, terms, t.ok_or_else(deny)?, None)?;
         return terms.submit(send);
     }
-    app.prepare(name, &json!({}), &json!({}), false)
+    app.prepare_action(name, &json!({}), &json!({}), Caller::Manual)
         .map_err(io::Error::other)?;
     if run["executor"] == DIRECT && run["method"] == "input.key" {
-        let key = run["key"].as_str().ok_or_else(deny)?;
-        if !matches!(
-            key,
-            "Left" | "Right" | "Up" | "Down" | "Return" | "Escape" | "BackSpace" | "F10"
-        ) {
-            return Err(deny());
-        }
+        let key = direct_key(run).ok_or_else(deny)?;
         return terms.send_key(t, window, key);
     }
     if run["executor"] == BRIDGE && run["method"] == "terminal.exec" {
@@ -246,19 +341,31 @@ pub fn manual(
     Err(deny())
 }
 
-pub fn apply(app: &Recipe, name: &str, terms: &Terminals, t: &Target) -> io::Result<bool> {
-    if !agent_allowed(app, terms, t, name) {
-        return Err(deny());
-    }
+pub fn apply(
+    catalog: &Catalog,
+    app: &Recipe,
+    name: &str,
+    terms: &Terminals,
+    t: &Target,
+) -> io::Result<bool> {
+    use ab_core::capability::{Evidence, verify_result};
     let before = state(app, terms, t);
-    app.prepare(name, &json!({}), &before, true)
+    let plan = catalog
+        .plan(
+            &app.id,
+            name,
+            &json!({}),
+            &before,
+            Caller::Agent,
+            |recipe, action| agent_allowed(recipe, terms, t, action),
+        )
         .map_err(io::Error::other)?;
-    let verify = &app.action(name).unwrap()["verify"];
+    let verify = &plan.template["spec"]["verify"];
     let field = verify["field"].as_str().ok_or_else(deny)?;
     if before[field] == verify["equals"] {
         return Err(deny());
     }
-    dispatch(app, name, terms, t)?()?;
+    dispatch(app, name, terms, t, None)?()?;
     let start = Instant::now();
     let limit = Duration::from_millis(verify["timeout_ms"].as_u64().unwrap_or(0).min(150));
     // 只在请求后限次回读。同一目标的异步交付可能在下一轮事件循环才生效。
@@ -271,7 +378,14 @@ pub fn apply(app: &Recipe, name: &str, terms: &Terminals, t: &Target) -> io::Res
             break;
         }
         let after = state(app, terms, t);
-        if after[field] == verify["equals"] {
+        if verify_result(
+            &plan.template,
+            &plan.args,
+            Evidence::State(&after),
+            &json!({}),
+        )
+        .is_ok()
+        {
             return Ok(start.elapsed() <= limit && terms.target(&focused()?).as_ref() == Some(t));
         }
         if after[field].is_null() {
@@ -293,12 +407,7 @@ impl Drop for Form {
     }
 }
 fn provenance(catalog: &Catalog, node: &mut Value) {
-    let app = catalog
-        .apps
-        .iter()
-        .chain(&catalog.descriptions)
-        .find(|x| x.id == node["id"])
-        .unwrap();
+    let app = catalog.recipe(node["id"].as_str().unwrap()).unwrap();
     node["digest"] = json!(app.source_digest);
     for sub in node["children"].as_array_mut().unwrap() {
         provenance(catalog, sub)

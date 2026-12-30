@@ -90,11 +90,24 @@ with log.open('a') as f:
                             with ipc.makefile("rb") as reader:
                                 assert json.loads(reader.readline()) == req
                             ipc.sendall((json.dumps({"Ok": reply}) + "\n").encode())
+                    # 无描述的原生窗口也能请求关闭。焦点变化或空焦点不能误关新窗口。
+                    unknown = {"app_id": "other", "id": 32, "pid": 1234}
+                    for windows in [[None], [unknown, {"id": 33}], [unknown, unknown]]:
+                        proc.stdin.write(b"LT\nB\n-LT\n")
+                        proc.stdin.flush()
+                        for window in windows:
+                            with sock.accept()[0] as ipc:
+                                assert json.loads(ipc.makefile("rb").readline()) == "FocusedWindow"
+                                reply = {"Ok": {"FocusedWindow": window}}
+                                ipc.sendall((json.dumps(reply) + "\n").encode())
+                    with sock.accept()[0] as ipc:
+                        assert json.loads(ipc.makefile("rb").readline()) == {"Action": {"CloseWindow": {"id": 32}}}
+                        ipc.sendall(b'{"Ok":"Handled"}\n')
                     emit(events, "WindowFocusChanged", id=None)
                     emit(events, "WorkspaceActivated", id=2, focused=False)
                     emit(events, "WorkspaceActiveWindowChanged", workspace_id=1, active_window_id=None)
                     expect(log, "open\n")
-                    proc.stdin.write(b"B\n")
+                    proc.stdin.write(b"LT\nB\n-LT\n")
                     proc.stdin.flush()
                     expect(log, "open\ncancel\n")
                     # 重复快照、背景屏幕活动和普通失焦不能重新弹出。
@@ -113,6 +126,11 @@ with log.open('a') as f:
                     snapshot(events, None)
                     snapshot(events, 80)
                     expect(log, "open\ncancel\nopen\nclosed\nopen\nclosed\n")
+                    # 键盘快捷键可收起、再开菜单；不需要 evdev。
+                    for suffix in ("open", "closed"):
+                        before = log.read_text()
+                        subprocess.run([BIN, "--menu"], env=env, check=True, timeout=2)
+                        expect(log, before + suffix + "\n")
                 assert proc.wait(timeout=4) == 0
             finally:
                 if proc.poll() is None:

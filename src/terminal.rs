@@ -277,6 +277,9 @@ fn peer(_: &UnixStream) -> Option<u32> {
 }
 
 pub enum Query {
+    Audio(bool, UnixStream),
+    Menu,
+    Actions,
     Context(UnixStream),
     Ask(super::assistant::Client),
 }
@@ -295,12 +298,15 @@ impl Terminals {
                 }
             }
         });
-        let generation = env::var_os("AB_DE_HOME")
-            .map(PathBuf::from)
-            .and_then(|p| p.join("current").canonicalize().ok());
+        let generation = super::data_root().and_then(|p| p.join("current").canonicalize().ok());
         let mut policy = json!({});
         if let Some(root) = &generation {
-            policy = serde_json::from_slice(&fs::read(root.join("policy.json"))?)?;
+            // 缺失或损坏的授权不能让原生桌面一起失效，也不能绕过受管目录。
+            policy = fs::read(root.join("policy.json"))
+                .ok()
+                .and_then(|data| serde_json::from_slice::<Value>(&data).ok())
+                .filter(|value| value["apps"].is_object())
+                .unwrap_or_else(|| json!({}));
             // 整个受管 PATH 同时启用或停用。损坏的可选组件不能阻止普通终端启动。
             let checked = (|| -> io::Result<()> {
                 let packages = policy["packages"].as_object().ok_or_else(deny)?;
@@ -379,6 +385,16 @@ impl Terminals {
         stream.set_write_timeout(timeout)?;
         let mut tag = [0];
         stream.read_exact(&mut tag)?;
+        if matches!(tag[0], b'D' | b'G') {
+            stream.set_read_timeout(None)?;
+            return Ok(Some(Query::Audio(tag[0] == b'G', stream)));
+        }
+        if tag == *b"K" {
+            return Ok(Some(Query::Actions));
+        }
+        if tag == *b"M" {
+            return Ok(Some(Query::Menu));
+        }
         if tag == *b"C" {
             return Ok(Some(Query::Context(stream)));
         }

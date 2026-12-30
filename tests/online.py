@@ -147,7 +147,9 @@ def test(binary):
             install(binary, home, editor)
             old = current.resolve()
             update = home / editor.name
-            update.write_text(editor.read_text().replace("1.0.0", "1.1.0"))
+            update.write_text(
+                editor.read_text().replace(packages[1]["version"], "1.1.0")
+            )
             install(binary, home, update, ok=False)
             assert current.resolve() == old
             packages[1]["version"] = "1.1.0"

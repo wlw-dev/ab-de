@@ -1,0 +1,29 @@
+#!/bin/sh
+# 只将显示管道放在虚拟机用户自己的运行目录，不打开 TCP 监听端口。
+set -eu
+umask 077
+export AB_DE_HOME="$HOME/.local/share/ab-de"
+export AB_RECIPES="$HOME/.local/share/ab/recipes"
+export PATH="$AB_DE_HOME/bin:$AB_DE_HOME/env/bin:/usr/local/bin:/usr/bin:/bin"
+export LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland
+export XDG_SESSION_TYPE=wayland GTK_THEME=Adwaita:dark
+unset DISPLAY NIRI_SOCKET
+cd "$HOME"
+dir="$XDG_RUNTIME_DIR/ab-view"
+mkdir -p "$dir"
+printf '%s\n' "$WAYLAND_DISPLAY" > "$dir/outer"
+# 仅清理本服务上次退出时留下的用户套接字。
+for socket in "$dir/rfb" "$dir/ws"; do
+    if [ -S "$socket" ]; then unlink "$socket"; fi
+done
+wayvnc -R -f 60 -u "$dir/rfb" &
+vnc=$!
+websockify --unix-listen="$dir/ws" --unix-target="$dir/rfb" &
+proxy=$!
+trap 'kill "$vnc" "$proxy" 2>/dev/null || true' EXIT
+# 只在专用会话提供动效档位。其他系统自管的配置不受影响。
+export AB_MOTION_DIR="$dir/motion"
+mkdir -p "$AB_MOTION_DIR"
+ln -sfn "$AB_DE_HOME/config.kdl" "$AB_MOTION_DIR/base.kdl"
+config=$(python3 "$AB_DE_HOME/motion.py")
+niri -c "$config"

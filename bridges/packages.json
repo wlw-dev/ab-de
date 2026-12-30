@@ -1,7 +1,7 @@
 [
   {
     "id": "org.ab.readline",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "protocol": "ab.bridge@1",
     "program": "bash",
     "file": "bash.rc",
@@ -18,7 +18,7 @@
   },
   {
     "id": "org.ab.vim",
-    "version": "1.0.0",
+    "version": "1.0.3",
     "protocol": "ab.bridge@1",
     "program": "vim",
     "file": "vim.vim",
@@ -29,13 +29,18 @@
     ],
     "fields": [
       "mode",
-      "modified"
+      "modified",
+      "blank",
+      "buffer",
+      "tick"
     ],
     "capabilities": [
       "state.get",
       "input.key",
       "input.text",
-      "app.close"
+      "app.close",
+      "document.save",
+      "document.recent"
     ]
   }
 ]

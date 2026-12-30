@@ -9,7 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "session"))
 import providers
@@ -77,6 +77,36 @@ class VoiceTests(unittest.TestCase):
                 spec, threading.Event(), cancel, lambda *args: result.append(args)
             )
             asr.assert_awaited_once()
+            model.assert_not_called()
+
+    def test_create_or_dictate(self):
+        text = "做一个自动归档的小应用"
+        spec = {"agent": True, "context": {}, "writable": True, "apps": {}}
+        creator = Mock()
+        proposal = {"kind": "create", "detail": "创建归档"}
+        creator.create.return_value = proposal
+        result = []
+        with (
+            patch.dict(os.environ, AB_LOCAL_AGENT="1"),
+            patch("voice.load", return_value={"doubao": "test", "deepseek": "test"}),
+            patch("voice.capture", return_value=b"test"),
+            patch("providers.recognize", return_value=text),
+            patch("providers.plan") as model,
+        ):
+
+            def run(agent):
+                voice.process(
+                    dict(spec, agent=agent),
+                    threading.Event(),
+                    threading.Event(),
+                    lambda *a: result.append(a),
+                    creator,
+                )
+                return result[-1][-1]
+
+            self.assertEqual(run(True), proposal)
+            self.assertEqual(run(False), {"kind": "text", "value": text})
+            creator.create.assert_called_once_with(text, spec)
             model.assert_not_called()
 
     def test_public_only(self):

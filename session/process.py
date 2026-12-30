@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import time
 
-from ab_values import require
+from ab_de_values import require, resolve
 from capabilities import Delivery, same
 
 PROTOCOL = "process.argv@1"
@@ -34,7 +34,7 @@ def walk(node):
 
 def approved():
     # 授权来自宿主独立文件。来源目录不能通过增加一个 .abr 自行获得执行权。
-    root = Path(os.environ["AB_DE_HOME"])
+    root = Path(os.getenv("AB_DE_DATA") or os.environ["AB_DE_HOME"])
     path = (
         root / "current" if (root / "current").is_symlink() else root
     ) / "approved.sha256"
@@ -186,11 +186,54 @@ def vector(plan, args, src, dst):
     return [arg(x) for x in plan["argv"]]
 
 
+def destination(path, slot, args):
+    suffix = mapped(slot["suffix"], args)
+    require(
+        re.fullmatch(r"[._-][A-Za-z0-9_.-]{1,79}", suffix) and ".." not in suffix,
+        "无效后缀",
+    )
+    return path.with_name(path.stem + suffix)
+
+
+def destinations(node, values):
+    """预览只推导路径，绝不签发下一步的文件句柄。"""
+
+    def visit(node, args):
+        spec = node["spec"]
+        plan = spec["run"]
+        if plan["type"] == "call":
+            slot = plan["output"]
+            path = destination(args[slot["from"]], slot, args)
+            paths.append(path)
+            return {slot["as"]: path}
+        results = []
+        for step, child in zip(plan["steps"], node["children"]):
+            bound = {k: resolve(v, args, {}, results) for k, v in step["args"].items()}
+            for k, t in child["spec"]["parameters"].items():
+                if k not in bound and "default" in t:
+                    bound[k] = t["default"]
+            results.append(visit(child, bound))
+        names = {step.get("id"): i for i, step in enumerate(plan["steps"])}
+        return {
+            k: results[names[t["from"][0]]][t["from"][1]]
+            for k, t in spec.get("returns", {}).items()
+            if "from" in t
+        }
+
+    paths = []
+    visit(node, values)
+    return paths
+
+
 class Processes:
     def __init__(self, nodes):
         self.resources = {}
         self.output = None
         self.bound = {}
+        self.issuers = {}
+        self.recipients = {}
+        self.published = []
+        self.progress = lambda *_: None
         self.programs = {}
         self.plans = {}
         for root in nodes:
@@ -244,6 +287,27 @@ class Processes:
         self.resources[handle] = (path, fingerprint(info), kind)
         return {"resource": kind, "handle": handle}
 
+    def file_view(self, grant, token, owner, recipient):
+        # 仅从同一请求已发布的普通文件签发只供下一目标使用的句柄。
+        key = grant["handle"]
+        path, stamp, kind = self.resources[key]
+        require(
+            not owner.remote
+            and not recipient.remote
+            and (owner.device, owner.session) == (recipient.device, recipient.session)
+            and self.issuers.get(key) == owner
+            and self.bound.get(key) == token
+            and grant["resource"] == kind
+            and fingerprint(path.lstat()) == stamp,
+            "结果与当前请求不匹配",
+        )
+        view = self.grant(path, "file")
+        handle = view["handle"]
+        require(self.resources[handle][1] == stamp, "输出已替换")
+        self.bound[handle] = token
+        self.recipients[handle] = recipient
+        return view
+
     def bind(self, node, token):
         original = self.plans[(node["id"], node["action"])]
         require(
@@ -273,6 +337,7 @@ class Job:
         grant = args[self.slot["from"]]
         key = grant["handle"]
         path, stamp, kind = self.owner.resources[key]
+        require(self.owner.recipients.get(key, target) == target, "接收方不匹配")
         require(
             grant["resource"] == kind
             and path.resolve(strict=True) == path
@@ -283,18 +348,15 @@ class Job:
             self.owner.bound.setdefault(key, self.token) == self.token, "跨请求资源"
         )
         self.path, self.stamp = path, stamp
-        suffix = mapped(self.slot["suffix"], args)
-        require(
-            re.fullmatch(r"[._-][A-Za-z0-9_.-]{1,79}", suffix) and ".." not in suffix,
-            "无效后缀",
-        )
-        self.dest = path.with_name(path.stem + suffix)
+        self.dest = destination(path, self.slot, args)
         self.target = target
 
     def execute(self, target, method, args, request, cancel, deadline):
         require(
             target == self.target and request.startswith(self.token + "-"), "请求已变化"
         )
+        stage = len(self.owner.published)
+        self.owner.progress(stage, "运行中")
         if os.path.lexists(self.dest):
             raise FileExistsError()
         with ExitStack() as stack:
@@ -342,6 +404,7 @@ class Job:
             info = os.fstat(dst.fileno())
             if not 0 < info.st_size <= MAX_FILE:
                 raise OSError("输出大小无效")
+            self.owner.progress(stage, "正在校验")
             verification = self.spec["verify"]
             limit = min(deadline, time.monotonic() + verification["timeout_ms"] / 1000)
             probe = verification["probe"]
@@ -359,6 +422,23 @@ class Job:
                     True,
                     readonly.fileno(),
                 )
+                if "same_bytes" in verification:
+                    require(
+                        verification["same_bytes"] == self.slot["from"],
+                        "比对输入不匹配",
+                    )
+                    if info.st_size != self.stamp[2]:
+                        raise OSError("文件长度不同")
+                    # 不信任子进程留下的文件偏移。分块比对，避免把大文件读到内存中。
+                    block = 256 * 1024
+                    for pos in range(0, info.st_size, block):
+                        check_time(cancel, limit)
+                        size = min(block, info.st_size - pos)
+                        data = os.pread(src.fileno(), size, pos)
+                        if len(data) != size or data != os.pread(
+                            readonly.fileno(), size, pos
+                        ):
+                            raise OSError("文件内容不同")
             if not verify_json(raw, probe["checks"]):
                 raise OSError("探针未能验证结果")
             check_time(cancel, limit)
@@ -366,7 +446,15 @@ class Job:
             require(fingerprint(temp.lstat()) == fingerprint(info), "暂存结果已变化")
             os.link(temp, self.dest.name, dst_dir_fd=parent, follow_symlinks=False)
         self.owner.output = self.dest
+        self.owner.published.append(self.dest)
         slot = self.slot["as"]
         grant = self.owner.grant(self.dest, self.spec["returns"][slot]["resource"])
+        if (
+            not os.path.samestat(info, self.dest.lstat())
+            or self.owner.resources[grant["handle"]][1][:4] != fingerprint(info)[:4]
+        ):
+            raise OSError("发布的结果已被替换")
         self.owner.bound[grant["handle"]] = self.token
+        self.owner.issuers[grant["handle"]] = target
+        self.owner.progress(stage, "已验证")
         return Delivery(target, request, {slot: grant}, True)

@@ -1,0 +1,10 @@
+[Unit]
+Description=AB DE 虚拟 Wayland 输出
+
+[Service]
+Environment=WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
+ExecStart=/usr/bin/sway -c %h/.local/share/ab-de/output.conf
+TimeoutStopSec=6
+
+[Install]
+WantedBy=default.target

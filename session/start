@@ -3,7 +3,21 @@ set -eu
 cd "$HOME"
 export AB_DE_HOME="${AB_DE_HOME:-$HOME/.local/share/ab-de}"
 export AB_RECIPES="${AB_RECIPES:-$HOME/.local/share/ab/recipes}"
-export PATH="$AB_DE_HOME/bin:$AB_DE_HOME/tools/usr/bin:/usr/local/bin:/usr/bin:/bin"
+export XDG_CURRENT_DESKTOP=AB XDG_SESSION_DESKTOP=ab-de
+export PATH="$AB_DE_HOME/bin:$AB_DE_HOME/tools/usr/bin:${PATH:-/usr/local/bin:/usr/bin:/bin}"
 export GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland XDG_SESSION_TYPE=wayland
-unset DISPLAY WAYLAND_DISPLAY NIRI_SOCKET
-exec niri -c "${AB_NIRI_CONFIG:-$AB_DE_HOME/config.kdl}"
+unset DISPLAY NIRI_SOCKET
+if [ "${1:-}" != --nested ]; then
+    unset WAYLAND_DISPLAY
+fi
+config=${AB_NIRI_CONFIG:-$AB_DE_HOME/config.kdl}
+# 外部完整入口仅在系统显式指定受管目录时参与动效设置。
+if [ -z "${AB_NIRI_CONFIG:-}" ]; then
+    export AB_MOTION_DIR="$XDG_RUNTIME_DIR/ab-motion"
+fi
+if [ -n "${AB_MOTION_DIR:-}" ]; then
+    install -d -m700 "$AB_MOTION_DIR"
+    ln -sfn "$config" "$AB_MOTION_DIR/base.kdl"
+    config=$(python3 "$AB_DE_HOME/motion.py")
+fi
+exec niri -c "$config"

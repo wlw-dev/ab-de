@@ -6,6 +6,7 @@ from pathlib import Path
 import select
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -40,10 +41,14 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
     shutil.copytree(ROOT / "session/recipes", apps)
     from online import install, repository
 
+    # 模拟父进程导出区域设置的终端，确保执行 Vim 后仍能处理中文。
+    os.environ["LC_ALL"] = "C.UTF-8"
     scenario = os.environ.get("CASE", "chain")
     selected = {"direct": "vim", "monitor": "monitor", "note": "notebook"}.get(
         scenario, "terminal"
     )
+    if scenario == "panel":
+        selected = "vim"
     if scenario == "note":
         with repository(
             home,
@@ -67,7 +72,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
         install(BIN, home, apps / "20-monitor.abr")
     else:
         with repository(home) as (source, _, _):
-            if scenario == "direct":
+            if scenario in ("direct", "panel"):
                 install(BIN, home, apps / "50-vim.abr", "--source", source)
             else:
                 shell = apps / "10-terminal.abr"
@@ -121,13 +126,30 @@ if spec.get('text'):
     sys.exit()
 assert 'bindings' not in str(spec)
 Path('mode').write_text('agent' if spec['agent'] else 'dictate')
-if sys.stdin.readline().strip() == 'release' and sys.stdin.readline().strip() == 'accept':
-    print(json.dumps({'kind':'text','value':'语音'}),flush=True)
+if sys.stdin.readline().strip() != 'release':
+    Path('cancelled').touch()
+    sys.exit()
+plan = {'kind':'text','value':'语音'}
+print(json.dumps({'kind':'pending','plan':plan}),flush=True)
+if sys.stdin.readline().strip() == 'accept':
+    print(json.dumps(plan),flush=True)
     Path('reply').write_text(sys.stdin.readline().strip())
 else:
     Path('cancelled').touch()
 """,
     )
+    if scenario in ("panel", "chain", "monitor"):
+        put(
+            home / "actions.py",
+            """
+import json,sys
+from pathlib import Path
+spec=json.loads(sys.stdin.readline())
+Path('rows').write_text(json.dumps(spec))
+if sys.stdin.readline().strip() == "A":
+    print(Path("choice").read_text())
+""",
+        )
     put(
         home / "foot",
         """
@@ -180,12 +202,28 @@ with open('input','wb',buffering=0) as f:
         server.bind(env["NIRI_SOCKET"])
         server.listen()
         server.settimeout(4)
+        # direct 用同一个 Vim 和 Bridge 验证两种物理键码顺序。
+        mapping = os.getenv("AB_TEST_VIM_MAP") if scenario == "direct" else None
+        args = [BIN, "--stdin"]
+        if mapping:
+            codes = dict(zip(("A", "B", "LT"), map(int, mapping.split(",")), strict=True))
+            table = home / "map"
+            table.write_text("".join(f"{code} {name}\n" for name, code in codes.items()))
+            fifo = home / "evdev"
+            os.mkfifo(fifo)
+            pad = open(fifo, "r+b", buffering=0)
+            env.update(AB_INPUT_MAP=str(table), AB_INPUT_DEVICE=str(fifo))
+            args = [BIN]
         host = subprocess.Popen(
-            [BIN, "--stdin"], cwd=tmp, env=env, stdin=subprocess.PIPE, text=True
+            args, cwd=tmp, env=env, stdin=subprocess.PIPE, text=True
         )
 
         def key(name):
-            print(name, file=host.stdin, flush=True)
+            if mapping:
+                for value in ((1,) if name == "LT" else (1, 0)):
+                    pad.write(struct.pack("=qqHHi", 0, 0, 1, codes[name], value))
+            else:
+                print(name, file=host.stdin, flush=True)
             time.sleep(0.12)
 
         def context():
@@ -205,13 +243,20 @@ with open('input','wb',buffering=0) as f:
 
             wait(ready, (app, mode))
 
+        close_requests = []
+
         def serve():
             while host.poll() is None:
                 if not select.select([server], [], [], 0.1)[0]:
                     continue
                 with server.accept()[0] as conn:
                     with conn.makefile("rb") as reader:
-                        assert json.loads(reader.readline()) == "FocusedWindow"
+                        request = json.loads(reader.readline())
+                    if request == {"Action": {"CloseWindow": {"id": 1}}}:
+                        close_requests.append(request)
+                        conn.sendall(b'{"Ok":"Handled"}\n')
+                        continue
+                    assert request == "FocusedWindow"
                     conn.sendall(
                         (json.dumps({"Ok": {"FocusedWindow": window}}) + "\n").encode()
                     )
@@ -285,6 +330,68 @@ with open('input','wb',buffering=0) as f:
                         key(k)
                     wait(lambda: (home / "received").exists(), "未写入")
                     assert (home / "received").read_text() == "语音"
+                elif scenario == "panel":
+                    expect("vim", "normal")
+                    rows = home / "rows"
+
+                    def show(choice):
+                        rows.unlink(missing_ok=True)
+                        (home / "choice").write_text(json.dumps(choice))
+                        key("LT")
+                        key("-LT")
+                        wait(rows.exists, "未打开动作面板")
+                        spec = json.loads(rows.read_text())
+                        assert not context() and "run" not in str(spec)
+                        return [r["key"] for r in spec["rows"]]
+
+                    # 面板不能伪造没有展示的绑定，切走再切回也不执行。
+                    assert "Y" not in show({"key": "Y"})
+                    key("A")
+                    expect("vim", "normal")
+                    assert "A" in show({"key": "A"})
+                    events.sendall(
+                        b'{"WindowFocusChanged":{"id":2}}\n{"WindowFocusChanged":{"id":1}}\n'
+                    )
+                    expect("vim", "normal")
+                    key("A")
+                    expect("vim", "insert")
+                    show({"text": "不应写入"})
+                    tty.write(b"Z")
+                    time.sleep(0.15)
+                    key("A")
+                    expect("vim", "insert")
+                    show({"text": "invalid\ntext"})
+                    key("A")
+                    expect("vim", "insert")
+                    key("B")
+                    expect("vim", "normal")
+                    wait(lambda: (home / "cursor").exists(), "缺少光标状态")
+                    assert (home / "cursor").read_text().splitlines()[-1] == "Zabcd"
+                    keys = show({"action": "save"})
+                    assert "Y" in keys and "fn:B" not in keys
+                    (home / "Documents").write_text("保留")
+                    key("A")
+                    expect("vim", "normal")
+                    rows.unlink(missing_ok=True)
+                    (home / "choice").write_text(json.dumps({"close": "save"}))
+                    key("LT")
+                    key("B")
+                    key("-LT")
+                    wait(rows.exists, "未打开关闭确认")
+                    assert json.loads(rows.read_text())["close"] == "save"
+                    key("A")
+                    expect("vim", "normal")
+                    assert (home / "Documents").read_text() == "保留"
+                    (home / "Documents").unlink()
+                    key("Y")
+                    wait(
+                        lambda: list((home / "Documents/AB").glob("*.md")),
+                        "保存失败后不能重试",
+                    )
+                    key("LT")
+                    key("B")
+                    key("-LT")
+                    wait(lambda: not context(), "未关闭 Vim")
                 elif scenario == "direct":
                     expect("vim", "normal")
                     key("A")
@@ -297,6 +404,18 @@ with open('input','wb',buffering=0) as f:
                 elif scenario == "monitor":
                     expect("monitor")
                     time.sleep(0.4)
+                    rows = home / "rows"
+                    for reply in (None, "save", "terminal"):
+                        rows.unlink(missing_ok=True)
+                        (home / "choice").write_text(json.dumps({"close": reply}))
+                        for k in ("LT", "B", "-LT"):
+                            key(k)
+                        wait(rows.exists, "没有终端确认")
+                        assert json.loads(rows.read_text())["close"] == "terminal"
+                        assert not close_requests
+                        key("A" if reply else "B")
+                        expect("monitor")
+                    assert len(close_requests) == 1
                     key("B")
                     wait(lambda: not context(), "监视器没有退出")
                 elif scenario == "changed":
@@ -375,10 +494,12 @@ with open('input','wb',buffering=0) as f:
                         finish(pending, False)
                         key("B")
                         expect("vim", "normal")
+                        # 连续切换，覆盖终端把单独的 Esc 当作转义序列前缀的情形。
+                        rounds = 5
                         for action, label, mode in [
                             ("insert", "进入插入模式", "insert"),
                             ("normal", "返回普通模式", "normal"),
-                        ]:
+                        ] * rounds:
                             pending = ask(BIN, env, action, label)
                             task, tools = model.requests[-1]
                             assert list(task["context"]["actions"]) == [action]
@@ -390,7 +511,7 @@ with open('input','wb',buffering=0) as f:
                             key("A")
                             assert "已交付 · 已验证" in finish(pending, True)
                             expect("vim", mode)
-                        assert len(model.requests) == 4
+                        assert len(model.requests) == 2 + rounds * 2
                         print(
                             "通过 Pi 与真实 Vim 的模式往返、越权拒绝、手动接管和状态复核"
                         )
@@ -423,6 +544,8 @@ with open('input','wb',buffering=0) as f:
                     key("LT")
                     key("B")
                     key("-LT")
+                    wait(lambda: (home / "rows").exists(), "嵌套编辑器未确认")
+                    key("B")
                     expect("vim", "normal")
                     assert "语音Z" in cursor.read_text()
                     tty.write(b":q!\r")  # 只退出此临时测试缓冲区。
@@ -435,6 +558,8 @@ with open('input','wb',buffering=0) as f:
             assert host.wait(timeout=4) == 0
             worker.join(timeout=1)
         finally:
+            if mapping:
+                pad.close()
             if model:
                 model.shutdown()
             if host.poll() is None:

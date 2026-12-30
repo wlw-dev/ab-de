@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=AB DE
+Comment=AB Wayland desktop
+Comment[zh_CN]=AB 原生 Wayland 桌面
+Type=Application
+TryExec=/usr/lib/ab-de/login
+Exec=/usr/lib/ab-de/login

@@ -2,10 +2,12 @@
 if [[ -r ~/.bashrc ]]; then source ~/.bashrc; fi
 [[ -S $AB_TERMINAL_SOCKET && -x $AB_DE_HOME/bin/ab-de ]] || return
 __ab_receive() {
-    local payload text LC_ALL=C
+    local payload text
     payload=$("$AB_DE_HOME/bin/ab-de" --readline) || return
     case "$payload" in
         text:*)
+            # Readline 的位置按字节计算。执行应用时保留终端原来的字符集。
+            local LC_ALL=C
             text=${payload#text:}
             [[ -n $text && $text != *[[:cntrl:]]* ]] || return
             READLINE_LINE="${READLINE_LINE:0:READLINE_POINT}$text${READLINE_LINE:READLINE_POINT}"

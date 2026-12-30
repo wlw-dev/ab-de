@@ -1,19 +1,46 @@
-// 沿用 niri 的焦点环、列布局和默认动画。
+// 真实窗口由 niri 负责移动；宿主只绘制自己的图层。
 layout {
     gaps 12
-    default-column-width { proportion 0.94; }
+    background-color "#faf0e8"
+    default-column-width { proportion 0.84; }
+    preset-column-widths {
+        proportion 0.50
+        proportion 0.84
+        proportion 1.0
+    }
     center-focused-column "always"
     focus-ring {
-        width 4
-        active-color "#7fc8ff"
-        inactive-color "#505050"
+        width 2
+        active-color "#1e1718"
+        inactive-color "#b4aca2"
     }
+}
+prefer-no-csd
+window-rule {
+    geometry-corner-radius 3
+    clip-to-geometry true
+}
+window-rule {
+    match is-focused=false
+    opacity 0.82
+}
+// 沿用原生水平弹簧和工作区过渡；外层系统配置仍可选择关闭。
+animations {
+    horizontal-view-movement {
+        spring damping-ratio=1.0 stiffness=800 epsilon=0.0001
+    }
+    window-open { duration-ms 150; curve "ease-out-expo"; }
+    window-close { duration-ms 150; curve "ease-out-quad"; }
 }
 xwayland-satellite { off; }
 hotkey-overlay { skip-at-startup; }
 cursor { hide-after-inactive-ms 1000; }
 spawn-at-startup "ab-de"
 binds {
+    Mod+Space repeat=false { spawn "ab-de" "--menu"; }
+    Mod+P repeat=false { spawn "ab-de" "--actions"; }
+    Mod+O repeat=false { toggle-overview; }
+    Mod+R repeat=false { switch-preset-column-width; }
     Mod+Left { focus-column-left; }
     Mod+Right { focus-column-right; }
     Mod+Q { close-window; }

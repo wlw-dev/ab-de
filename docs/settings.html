@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AB DE · 系统设置交互稿</title>
+<style>
+body{margin:0;background:#0a0e15;color:#e3ebf6;font-family:system-ui,sans-serif;padding:clamp(8px,3vw,36px)}
+main{width:min(100%,840px);margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;margin:0 0 20px;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px;font-weight:600}
+header span,footer{font-size:14px;color:#aab8c9;line-height:1.8}
+footer{padding:12px 2px 0}
+</style>
+</head>
+<body>
+<main>
+<header><h1>AB DE　系统设置</h1><span>交互设计稿　/　仅模拟，不联网，不更改系统</span></header>
+<!-- 交互稿开始 -->
+<div id="ab-motion" lang="zh-CN" aria-label="AB DE 掌机设置交互稿">
+<style>
+#ab-motion{--bg:#0d121b;--panel:#171f2c;--field:#243042;--fg:#f1f5fb;--soft:#b2bfd1;--focus:#8dd5ff;--picked:#244a65;--ink:#0d1a24;--ok:#80e1be;--warn:#ffd08a;--line:#334052;--w:84%;--speed:210ms;--gap:12px;color-scheme:dark;color:var(--fg);font:16px/1.5 system-ui,"PingFang SC",sans-serif;container:ab / inline-size;isolation:isolate}
+#ab-motion *{box-sizing:border-box}
+#ab-motion [hidden]{display:none!important}
+#ab-motion button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 12px;font:inherit;line-height:1.35;cursor:pointer;background:var(--field);color:inherit;border:0;border-radius:10px;touch-action:manipulation}
+#ab-motion button:hover:not(:disabled){filter:brightness(1.21)}
+#ab-motion button:disabled{opacity:.52;cursor:default}
+#ab-motion button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#ab-motion svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#ab-motion .screen{position:relative;overflow:hidden;background:radial-gradient(ellipse at 25% 0%,#293f56,transparent 64%),radial-gradient(ellipse at 98% 100%,#203e45,transparent 57%),var(--bg);border-radius:20px;padding:0 0 14px}
+#ab-motion .top,#ab-motion .tools,#ab-motion .line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#ab-motion .top{padding:14px 20px;color:var(--soft);font-size:13px;letter-spacing:.03em}
+#ab-motion .dots{display:flex;align-items:center;gap:6px}
+#ab-motion .dots i{width:6px;height:6px;border-radius:4px;background:#8798aa;transition:width var(--speed)}
+#ab-motion .dots i.active{background:var(--focus);width:22px}
+#ab-motion .stage{position:relative;height:clamp(430px,81cqw,515px)}
+#ab-motion .win{position:absolute;left:50%;width:var(--w);height:100%;top:0;background:var(--panel);border-radius:16px;overflow:hidden;box-shadow:0 12px 24px #05091455;transform:translateX(calc(-50% + var(--offset) * (100% + var(--gap))));transition:transform var(--speed) cubic-bezier(.17,.84,.21,1),width var(--speed),opacity var(--speed);opacity:.61;display:flex;flex-direction:column}
+#ab-motion .win.on{box-shadow:0 0 0 2px var(--focus),0 14px 26px #05091455;opacity:1}
+#ab-motion .win:not(.on){pointer-events:none}
+#ab-motion .bar{display:flex;align-items:center;gap:10px;padding:17px 20px 14px;border-bottom:1px solid var(--line);font-size:19px;font-weight:600}
+#ab-motion .bar small{margin-left:auto;font:13px system-ui;color:var(--soft)}
+#ab-motion .bar svg{color:var(--focus)}
+#ab-motion .layout{display:grid;grid-template-columns:29% 1fr;flex:1;min-height:0}
+#ab-motion .side{padding:14px 9px;background:#131b27}
+#ab-motion .side button{width:100%;justify-content:flex-start;background:transparent;padding:12px 9px;margin:2px 0;font-size:15px;text-align:left;color:var(--soft)}
+#ab-motion .side button[aria-pressed=true]{background:var(--picked);color:var(--fg)}
+#ab-motion .side button[aria-pressed=true] svg{color:var(--focus)}
+#ab-motion .detail{padding:16px 18px;min-width:0;overflow-y:auto;scrollbar-width:thin}
+#ab-motion h2{font-size:22px;letter-spacing:.01em;line-height:1.35;margin:0 0 12px;color:var(--fg)}
+#ab-motion .group{background:var(--field);border-radius:12px;overflow:hidden;margin-bottom:12px}
+#ab-motion .group button,#ab-motion .item{width:100%;display:flex;align-items:center;justify-content:space-between;background:var(--field);gap:10px;padding:12px;text-align:left;min-height:48px;border-radius:0;overflow-wrap:anywhere}
+#ab-motion .group>*+*{border-top:1px solid var(--line)}
+#ab-motion .group button:focus-visible{outline-offset:-3px;border-radius:8px}
+#ab-motion small,#ab-motion .note{display:block;color:var(--soft);font-size:13px;line-height:1.55;font-weight:400;overflow-wrap:anywhere}
+#ab-motion .note{padding:0 3px 10px}
+#ab-motion .end{color:var(--focus);text-align:right;font-size:14px;max-width:57%;overflow-wrap:anywhere}
+#ab-motion .pill{display:flex;gap:6px;align-items:center;color:var(--soft);font-size:13px;flex:none}
+#ab-motion .pill:after{content:"";width:36px;height:22px;background:radial-gradient(circle at 11px 50%,#eaf0f5 7px,transparent 8px),#536578;border-radius:16px}
+#ab-motion [aria-checked=true] .pill:after{background:radial-gradient(circle at 25px 50%,var(--ink) 7px,transparent 8px),var(--focus)}
+#ab-motion .choice{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:4px;margin:6px 0 12px}
+#ab-motion .choice button{flex:1;min-height:36px;padding:5px 3px;background:transparent;color:var(--soft);font-size:14px}
+#ab-motion .choice button[aria-pressed=true]{background:var(--picked);color:var(--fg);font-weight:600}
+#ab-motion .choice button[aria-pressed=true]:before{content:"✓";color:var(--focus)}
+#ab-motion .primary{background:var(--focus);color:var(--ink);font-weight:600}
+#ab-motion .tools{flex-wrap:wrap;padding:14px 2px 0;font-size:14px;justify-content:center}
+#ab-motion .tools button{min-height:44px}
+#ab-motion .tools b{background:#0e1622;border:1px solid #53657b;padding:1px 5px;border-radius:6px;font:600 12px/1.5 system-ui;color:var(--fg)}
+#ab-motion .tools .talk{background:var(--picked);color:#e9f6ff}
+#ab-motion .hint{min-height:38px;text-align:center;font-size:13px;color:var(--soft);padding:12px 8px 0;line-height:1.5}
+#ab-motion .editor{background:#101824;flex:1;padding:24px 0;font:16px/2 ui-monospace,monospace;counter-reset:row}
+#ab-motion .editor div{padding-right:12px;display:flex;align-items:baseline}
+#ab-motion .editor div:before{counter-increment:row;content:counter(row);color:#93a4b8;padding:0 18px}
+#ab-motion .editor .caret{background:#1f3042}
+#ab-motion .caret:after{content:"";display:inline-block;background:var(--focus);height:1em;width:3px;align-self:center}
+#ab-motion .status{padding:7px 12px;background:var(--picked);font:13px ui-monospace,monospace;display:flex;justify-content:space-between}
+#ab-motion .shade{position:absolute;inset:0;background:#050b15a8;display:grid;place-items:center;z-index:4;padding:10px}
+#ab-motion .dialog{background:var(--panel);border:1px solid #63809d;border-radius:16px;padding:20px;width:min(94%,370px);box-shadow:0 12px 26px #01091370}
+#ab-motion .speech{align-self:end;margin-bottom:8px;width:min(96%,450px);background:#111c2a;border:1px solid #52718c;border-radius:22px;padding:14px 18px;box-shadow:0 10px 20px #080e1a80}
+#ab-motion .wave{display:flex;gap:3px;align-items:center;height:28px;color:var(--focus)}
+#ab-motion .wave i{width:3px;border-radius:5px;background:currentColor;height:5px;transition:height 80ms}
+#ab-motion .caption{font-size:18px;line-height:1.45;padding-top:6px}
+#ab-motion .speech.listening{padding:6px 12px;width:min(100%,326px);border-radius:26px;transition:width 140ms ease-out}
+#ab-motion .speech.listening .line{gap:6px;justify-content:space-between;font-size:14px}
+#ab-motion .speech.listening .caption{padding:4px 6px 9px}
+#ab-motion .speech.listening .caption:empty{display:none}
+#ab-motion .speech.listening .actionline{display:none}
+#ab-motion .speech.listening .line button{padding:4px 10px;font-size:13px;min-height:36px;border-radius:20px}
+#ab-motion .speech.listening .wave{gap:2px}
+#ab-motion .speech.listening .wave i{width:2px}
+#ab-motion .speech.listening .line small{font-size:12px}
+#ab-motion .speech.listening.words{width:min(100%,416px);border-radius:18px}
+#ab-motion .speech.listening .accent{white-space:nowrap}
+#ab-motion .speech.listening .wave{flex-shrink:0}
+#ab-motion .speech.listening .line small{white-space:nowrap}
+#ab-motion .speech.listening .line button{white-space:nowrap}
+#ab-motion .example{font-size:13px;color:var(--soft);background:var(--bg);padding:10px;margin-bottom:10px;border-radius:10px;overflow-wrap:anywhere}
+#ab-motion .accent{color:var(--focus)}
+#ab-motion .actionline{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+#ab-motion .block{width:100%}
+#ab-motion .closeup{display:none}
+#ab-motion .result{padding:12px 0;color:var(--ok)}
+@container ab (max-width:660px){
+#ab-motion .stage{height:490px}
+#ab-motion .layout{display:flex;flex-direction:column}
+#ab-motion .side{display:flex;justify-content:space-around;padding:6px;gap:2px}
+#ab-motion .side button{justify-content:center;padding:7px 3px;font-size:14px;gap:4px}
+#ab-motion .side svg{width:17px;height:17px}
+#ab-motion .bar{padding:12px 14px;font-size:17px}
+#ab-motion .detail{padding:12px;flex:1}
+#ab-motion .group button,#ab-motion .item{padding:10px}
+#ab-motion h2{font-size:19px}
+#ab-motion .choice button{font-size:13px}
+#ab-motion .tools{gap:6px}
+#ab-motion .tools button{padding:6px 9px}
+}
+@container ab (max-width:460px){
+#ab-motion .speech.listening .wave i:nth-child(even){display:none}
+#ab-motion .speech.listening .line button{padding:4px 7px}
+#ab-motion .side{display:none}
+#ab-motion .layout.list .detail{display:none}
+#ab-motion .layout.list .side{display:block;flex:1;padding:12px}
+#ab-motion .layout.list .side button{justify-content:flex-start;gap:12px;padding:15px 10px;font-size:16px}
+#ab-motion .closeup{display:inline-flex;padding:3px 8px;min-height:32px;font-size:14px}
+#ab-motion .bar small{display:none}
+#ab-motion .detail{font-size:14px;padding:12px 10px}
+#ab-motion .stage{height:475px}
+#ab-motion .tools button{font-size:13px;gap:5px}
+#ab-motion .top{padding:12px}
+#ab-motion .editor{font-size:14px}
+#ab-motion .editor div:before{padding:0 8px}
+#ab-motion .caption{font-size:16px}
+#ab-motion .dialog{padding:15px}
+}
+@media(prefers-reduced-motion:reduce){#ab-motion .win,#ab-motion .dots i,#ab-motion .wave i{transition:none}}
+</style>
+<div class="screen">
+  <div class="top"><span>AB　/　工作区 1</span><span class="dots" aria-hidden="true"><i></i><i class="active"></i><i></i></span><span id="ab-net">Wi-Fi 已连接</span></div>
+  <div class="stage">
+    <section class="win" style="--offset:-1" inert aria-label="Vim 窗口">
+      <div class="bar"><span class="accent">❯_</span> Vim <small>foot</small></div>
+      <div class="editor"><div class="accent"># 掌机使用记录</div><div></div><div id="ab-dictated" class="caret"></div><div></div><div></div></div>
+      <div class="status"><span>INSERT</span><span>UTF-8　3:1</span></div>
+    </section>
+    <section class="win on" style="--offset:0" aria-label="系统设置窗口">
+      <div class="bar"><button class="closeup" id="ab-back">‹ 分类</button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6m4 0h8M3 18h10m4 0h4M3 12h2m4 0h12"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="18" r="2"/><circle cx="7" cy="12" r="2"/></svg>系统设置<small>本机</small></div>
+      <div class="layout">
+        <nav class="side" aria-label="设置分类">
+          <button data-page="0" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8m-4-3v3"/></svg>桌面</button>
+          <button data-page="1"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>模型</button>
+          <button data-page="2"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/></svg>语音</button>
+          <button data-page="3"><svg viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0m-11 4a6 6 0 0 1 8 0M12 20h.01"/></svg>网络</button>
+        </nav>
+        <div class="detail" id="ab-detail"></div>
+      </div>
+    </section>
+    <section class="win" style="--offset:1" inert aria-label="生成应用的视觉样例">
+      <div class="bar"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>视频压缩助手<small>本机应用</small></div>
+      <div class="detail" id="ab-form"></div>
+    </section>
+  </div>
+  <div id="ab-shade" class="shade" hidden></div>
+  <div class="hint" id="ab-hint" role="status"></div>
+</div>
+<div class="tools">
+  <button id="ab-left"><b>LB</b> 左移</button>
+  <button id="ab-right"><b>RB</b> 右移</button>
+  <button id="ab-speak" class="talk"><b>LT + RT</b> 模拟听写</button>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('ab-motion'), one=s=>root.querySelector(s), all=s=>Array.from(root.querySelectorAll(s))
+const box=one('#ab-detail'), layout=one('.layout'), shade=one('#ab-shade'), hint=one('#ab-hint'), form=one('#ab-form')
+const s={motion:true,reduced:false,locked:false,width:84,agent:true,api:true,asr:true,stream:true,online:true,custom:false,voice:'小时版',quality:1,file:0}
+let page=0,col=1,timer,kind='',confirm=null,oldFocus=null,run=0
+const tabs=all('[data-page]'),wins=all('.win')
+const status=()=>hint.textContent=['Vim 插入模式　·　可模拟听写','切换动画后，用 LB / RB 对比窗口移动','生成应用样例　·　仅模拟处理'][col]
+const toggle=(k,a,b='',disabled=false)=>'<button role="switch" data-toggle="'+k+'" aria-checked="'+!!(s[k]&&!disabled)+'" '+(disabled?'disabled':'')+'><span>'+a+(b?'<small>'+b+'</small>':'')+'</span><span class="pill">'+(s[k]&&!disabled?'开':'关')+'</span></button>'
+const row=(k,a,b)=>'<button data-act="'+k+'"><span>'+a+'</span><span class="end">'+b+' ›</span></button>'
+const item=(a,b)=>'<div class="item">'+a+'<span class="end">'+b+'</span></div>'
+const group=x=>'<div class="group">'+x+'</div>'
+const note=x=>'<div class="note">'+x+'</div>'
+const choices=(key,labels,values=labels)=>'<div class="choice">'+labels.map((x,i)=>'<button data-k="'+key+'" data-v="'+values[i]+'" aria-pressed="'+(s[key]===values[i])+'">'+x+'</button>').join('')+'</div>'
+function render(){
+  root.style.setProperty('--w',s.width+'%')
+  root.style.setProperty('--speed',!s.motion||s.locked?'0ms':s.reduced?'100ms':'210ms')
+  one('#ab-net').textContent=s.online?'Wi-Fi 已连接':'已离线'
+  tabs.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===page)))
+  if(page===0)box.innerHTML='<h2>桌面与动效</h2>'+group(toggle('motion','niri 窗口动画',s.locked?'系统兼容策略已禁用':'横向切列、打开和关闭',s.locked)+toggle('reduced','减少动效','缩短过渡，减少装饰',!s.motion||s.locked))+'<small>默认列宽</small>'+choices('width',['84%','88%','94%'],[84,88,94])+note(s.locked?'已保留你的偏好。当前会话不能启用动画。':!s.motion?'窗口直接切换，焦点环和邻窗仍然可见。':'切换时保留相邻窗口的位置。')+row('policy','模拟兼容限制',s.locked?'受限':'无限制')
+  if(page===1)box.innerHTML='<h2>模型与助手</h2>'+group(toggle('agent','本机助手','RT 指令与应用创作')+row('host','服务接口',s.custom?'自定义兼容接口':'DeepSeek')+row('model','模型',s.model||(s.custom?'示例模型':'deepseek-flash'))+row('api','API 密钥',s.api?'已配置':'未设置'))+note(s.custom?'https://example.invalid/v1':'https://api.deepseek.com')+'<button data-act="check" class="block">模拟测试连接</button>'
+  if(page===2)box.innerHTML='<h2>语音输入</h2>'+group(item('输入','默认麦克风')+toggle('stream','边说边显示','豆包语音识别')+row('voice','语音接口',s.voice)+row('asr','API 密钥',s.asr?'已配置':'未设置'))+note(s.stream?'实时上传，取消只能停止后续传输。':'松开后上传，录音时取消不上传。')+'<button data-act="listen" class="block">在 Vim 中模拟听写</button>'
+  if(page===3)box.innerHTML='<h2>网络</h2>'+group(toggle('online','Wi-Fi',s.online?'已连接到演示网络':'无线已关闭')+item('本机状态',s.online?'在线':'离线'))+note(s.online?'关闭 Wi-Fi 会中断网络请求和远程会话。':'听写与在线助手不可用。已安装的本机工具仍可运行。')+'<button data-act="app" class="block">查看本地工具</button>'
+}
+function go(n){
+  if(kind)close()
+  col=Math.max(0,Math.min(2,n))
+  wins.forEach((el,i)=>{el.style.setProperty('--offset',String(i-col));el.classList.toggle('on',i===col);el.inert=i!==col})
+  all('.dots i').forEach((d,i)=>d.classList.toggle('active',i===col))
+  one('#ab-left').disabled=col===0;one('#ab-right').disabled=col===2
+  status()
+}
+function close(){
+  clearInterval(timer);kind='';confirm=null;shade.hidden=true;shade.replaceChildren()
+  wins.forEach((w,i)=>w.inert=i!==col)
+  if(oldFocus?.isConnected&&!oldFocus.closest('[inert]'))oldFocus.focus({preventScroll:true})
+  oldFocus=null
+}
+function overlay(markup,type,ok){
+  if(!kind)oldFocus=document.activeElement
+  kind=type;confirm=ok;shade.hidden=false
+  shade.style.background=type==='voice'?'transparent':'#050b15a8'
+  shade.innerHTML=markup;wins.forEach(w=>w.inert=true)
+  shade.querySelector('button')?.focus({preventScroll:true})
+}
+function actions(label){return '<div class="actionline"><button data-act="cancel">B 取消</button><button data-act="ok" class="primary">A '+label+'</button></div>'}
+function ask(title,description,label,ok){
+  overlay('<div class="dialog" role="dialog" aria-label="'+title+'"><h2>'+title+'</h2>'+note(description)+actions(label)+'</div>','confirm',ok)
+}
+function drawForm(){
+  const name=['海边散步','山间小路'][s.file]
+  if(run===2){form.innerHTML='<h2 class="result">✓ 两份文件已验证</h2>'+group(item(name+'-'+['high','standard','compact'][s.quality]+'.mp4','压缩视频')+item(name+'-'+['high','standard','compact'][s.quality]+'.bak','同目录副本'))+note('原视频未改动。副本与压缩视频内容一致。')+'<button class="block" data-act="return">返回表单</button>';return}
+  form.innerHTML='<small>源视频</small>'+group(row('file',name+'.mp4','更换'))+'<small>画质</small>'+choices('quality',['高清','标准','省空间'],[0,1,2])+note('保留原片，压缩后在同一目录创建副本。')+'<button class="primary block" data-act="process">开始处理</button>'
+}
+function listen(){
+  go(0)
+  if(!s.online||!s.asr){hint.textContent=!s.online?'已离线，请在网络设置中打开 Wi-Fi':'请在语音设置中配置示例密钥';return}
+  const phrase='今天第一次用掌机剪视频'
+  const partial=['今天','今天第一','今天第一次','今天第一次用','今天第一次用掌机','今天第一次用掌机检','今天第一次用掌机剪视',phrase]
+  let tick=0
+  overlay('<div class="speech listening" role="dialog" aria-label="模拟听写"><div class="line"><span class="accent">听写 · Vim</span><div class="wave" aria-hidden="true">'+('<i></i>'.repeat(19))+'</div><small id="ab-state">正在听</small><button data-act="cancel">B 取消</button></div><div class="caption"></div>'+actions('写入')+'</div>','voice',()=>{one('#ab-dictated').textContent=phrase;hint.textContent='已模拟写入 Vim · 未提交回车'})
+  const ok=one('[data-act=ok]'),cap=one('.caption')
+  ok.hidden=true;cap.textContent=s.stream?'':'松开后识别'
+  timer=setInterval(()=>{
+    tick++
+    all('.wave i').forEach((b,i)=>b.style.height=3+Math.abs(Math.sin(tick*.31+i*.7))*21*(.58+.42*Math.cos(tick*.07+i*.3))+'px')
+    if(s.stream&&tick%5===0&&tick<=40){
+      one('.speech').classList.add('words')
+      const text=partial[tick/5-1],tail=document.createElement('span')
+      tail.style.color='var(--soft)';tail.textContent=text.slice(-2)
+      cap.replaceChildren(text.slice(0,-2),tail)
+    }
+    if(tick===41)one('#ab-state').textContent='收尾中'
+    if(tick>=45){clearInterval(timer);one('.speech').classList.remove('listening');one('.line button').hidden=true;one('.wave').hidden=true;one('#ab-state').textContent='等待确认';cap.textContent=phrase;ok.hidden=false;cap.setAttribute('aria-live','polite');one('.actionline button').focus({preventScroll:true})}
+  },90)
+}
+root.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return
+  const d=b.dataset,k=d.toggle,a=d.act
+  if(b.id==='ab-left')return go(col-1)
+  if(b.id==='ab-right')return go(col+1)
+  if(b.id==='ab-speak')return listen()
+  if(b.id==='ab-back'){layout.classList.toggle('list');return}
+  if(d.page!=null){page=Number(d.page);layout.classList.remove('list');render();box.scrollTop=0;return}
+  if(a==='cancel'){close();status();return}
+  if(a==='ok'){const fn=confirm;close();fn?.();return}
+  if(k==='online'&&s.online)return ask('关闭 Wi-Fi？','在线语音和远程会话将中断。本机应用仍可运行。','关闭',()=>{s.online=false;render();hint.textContent='已模拟断网，可切到右侧查看离线应用'})
+  if(k==='stream'&&!s.stream)return ask('打开实时识别？','说话时会持续上传音频，已发送的部分无法撤回，服务可能计费。','开启',()=>{s.stream=true;render()})
+  if(k){s[k]=!s[k];render();one('[data-toggle="'+k+'"]')?.focus({preventScroll:true});return}
+  if(d.k){s[d.k]=Number(d.v);if(d.k==='quality')drawForm();else render();one('[data-k="'+d.k+'"][data-v="'+d.v+'"]')?.focus({preventScroll:true});return}
+  if(a==='policy'){s.locked=!s.locked;render()}
+  if(a==='host')ask('切换模型接口？',s.custom?'切回 DeepSeek。请重新配置密钥。':'切换到示例兼容接口 example.invalid。原密钥不会带到新地址。','切换',()=>{s.custom=!s.custom;s.api=false;s.model='';render()})
+  if(a==='model'){
+    const next=s.model?'':'示例模型 B'
+    ask('模型名称', '普通 RT 和 Pi 工作进程将一起切换到「'+(next||(s.custom?'示例模型':'deepseek-flash'))+'」。仅演示配置流程。','切换',()=>{s.model=next;render()})
+  }
+  if(a==='api'||a==='asr')ask(s[a]?'移除示例密钥？':'设置示例密钥？','只改变本页示例状态。无需输入任何真实凭据。',s[a]?'移除':'模拟设置',()=>{s[a]=!s[a];render()})
+  if(a==='voice'){
+    const next=s.voice==='小时版'?'并发版':'小时版'
+    overlay('<div class="dialog" role="dialog" aria-label="豆包语音接口"><h2>豆包语音接口</h2>'+note('当前识别地址与资源 ID')+'<div class="example">wss://openspeech.bytedance.com/api/v3/sauc/'+(s.stream?'bigmodel_async':'bigmodel_nostream')+'<br>volc.seedasr.sauc.'+(s.voice==='小时版'?'duration':'concurrent')+'</div>'+note('地址随识别方式切换。资源需在服务商处单独开通。')+actions('切至'+next)+'</div>','confirm',()=>{s.voice=next;render()})
+  }
+  if(a==='check')hint.textContent=!s.online?'已离线':!s.api?'请先配置示例密钥':'模拟连接成功 · 未发送网络请求'
+  if(a==='listen')listen()
+  if(a==='app')go(2)
+  if(a==='file'){s.file=1-s.file;drawForm()}
+  if(a==='return'){run=0;drawForm()}
+  if(a==='process')ask('确认处理？',['海边散步','山间小路'][s.file]+'.mp4 · '+['高清','标准','省空间'][s.quality]+'。同目录新增两份文件，禁止覆盖。','模拟执行',()=>{run=2;drawForm()})
+})
+root.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(kind)close();else if(col===1&&one('#ab-back').offsetWidth)layout.classList.toggle('list');return}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(col+(e.key==='ArrowLeft'?-1:1))}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    const r=kind?shade:wins[col],list=Array.from(r.querySelectorAll('button:not(:disabled)')).filter(b=>b.offsetWidth)
+    if(!list.length)return
+    e.preventDefault();const i=list.indexOf(document.activeElement)
+    list[(i+(e.key==='ArrowDown'?1:list.length-1)+list.length)%list.length].focus()
+  }
+})
+render();drawForm();go(1)
+})()
+</script>
+</div>
+<!-- 交互稿结束 -->
+<footer>点按设置项或用上下键、回车操作。左右键切列，Esc 取消。字幕和文件均为示例。右侧展示生成应用的视觉目标，现行 GTK 表单仍为浮层。系统启用减少动态效果时，预览遵循系统偏好。</footer>
+</main>
+</body>
+</html>

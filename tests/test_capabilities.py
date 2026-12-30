@@ -1,6 +1,7 @@
 """两个设备共用协议，验证读取、授权、执行和回读边界。"""
 
 from copy import deepcopy
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,6 +21,30 @@ SAMPLE = ROOT.parent / "ab-recipe/examples/v2/audio.abr"
 AUDIO = Catalog([Recipe(SAMPLE)]).template("audio", "set_volume", True)
 LOCAL = Target("local", "s", "audio", "default", 1)
 REMOTE = Target("remote", "s", "audio", "default", 1, True)
+
+
+class TestImports(unittest.TestCase):
+    def test_independent_values(self):
+        # 每种顺序都从空的模块缓存开始，防止先加载的一方替另一方提供值校验。
+        desktop = ("capabilities", ROOT / "session")
+        recipe = ("ab_recipe", ROOT.parent / "ab-recipe")
+        check = """
+import sys
+from importlib import import_module
+
+for name, path in (sys.argv[1:3], sys.argv[3:5]):
+    sys.path.insert(0, path)
+    import_module(name)
+
+import capabilities, capability
+assert capabilities.normalize is not capability.normalize
+"""
+        for first, second in ((desktop, recipe), (recipe, desktop)):
+            with self.subTest(first=first[0]):
+                subprocess.run(
+                    [sys.executable, "-IB", "-c", check, *first, *second],
+                    check=True,
+                )
 
 
 class Audio:

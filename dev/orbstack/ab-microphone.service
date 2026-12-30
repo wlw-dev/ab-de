@@ -1,0 +1,12 @@
+[Unit]
+Description=AB DE 本机预览语音输入
+PartOf=ab-desktop.service
+After=ab-desktop.service
+
+[Service]
+UMask=0077
+ExecStart=%h/.local/share/ab-de/env/bin/python3 %h/.local/share/ab-de/microphone.py
+Restart=on-failure
+
+[Install]
+WantedBy=ab-desktop.service

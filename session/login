@@ -1,0 +1,15 @@
+#!/bin/sh
+# 系统会话的资源只读，安装器和创作工具只写当前用户的目录。
+set -eu
+export AB_DE_HOME="$(cd "$(dirname "$0")" && pwd)"
+export AB_DE_DATA="${AB_DE_DATA:-$HOME/.local/share/ab-de}"
+export AB_RECIPES="${AB_RECIPES:-$AB_DE_HOME/recipes}"
+if [ "${1:-}" != --nested ]; then
+    export AB_DE_LOGIN=1
+else
+    unset AB_DE_LOGIN
+fi
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null; then
+    exec dbus-run-session -- "$AB_DE_HOME/start" "$@"
+fi
+exec "$AB_DE_HOME/start" "$@"

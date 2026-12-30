@@ -56,6 +56,11 @@ class Handler(BaseHTTPRequestHandler):
                     for i in range(2 if "重复" in text else 1)
                 ]
             }
+            if "candidates" in task:
+                delta["tool_calls"][0]["function"] = {
+                    "name": "draft",
+                    "arguments": json.dumps(self.server.draft),
+                }
             reason = "tool_calls"
 
         def chunk(delta, finish=None):

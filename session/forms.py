@@ -1,13 +1,14 @@
 """按需生成的标准操作面板。只渲染类型与标签，不解释布局脚本。"""
 
+from language import app_title, tr
 import json
 import os
 from pathlib import Path
 import threading
 
 from capabilities import Broker, Target
-from process import PROTOCOL, Processes, walk
-from ab_values import choices
+from process import PROTOCOL, Processes, walk, destinations, fingerprint
+from ab_de_values import choices
 
 
 def controls(node, width=460):
@@ -26,10 +27,10 @@ def controls(node, width=460):
             "string": "text",
         }[t["type"]]
         if kind == "choice" and hint != "select":
-            options = choices(t)
+            options = [(key, tr(text)) for key, text in choices(t)]
             if (
                 1 < len(options) <= 4
-                and sum(42 + 18 * len(label) for _, label in options) <= width - 32
+                and sum(48 + 18 * len(label) for _, label in options) <= width - 32
             ):
                 kind = "segmented"
         if (
@@ -47,7 +48,7 @@ def controls(node, width=460):
 
 
 def selector(t, kind, default):
-    options = choices(t)
+    options = [(key, tr(text)) for key, text in choices(t)]
     ids, labels = zip(*options)
     initial = ids.index(default) if default is not None else 0
     if kind == "choice":
@@ -56,21 +57,32 @@ def selector(t, kind, default):
             w.append_text(label)
         w.set_active(initial)
         return w, lambda: ids[w.get_active()]
-    w = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+    w = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4, homogeneous=True)
+    w.get_style_context().add_class("segment")
     w.buttons = []
     for text in labels:
         button = Gtk.RadioButton.new_with_label_from_widget(
             w.buttons[0] if w.buttons else None, text
         )
         button.set_mode(False)
+        button.connect(
+            "toggled",
+            lambda b, title=text: b.set_label(("✓ " if b.get_active() else "") + title),
+        )
         w.pack_start(button, True, True, 0)
         w.buttons.append(button)
     w.buttons[initial].set_active(True)
+    w.buttons[initial].set_label("✓ " + labels[initial])
     return w, lambda: next(k for k, b in zip(ids, w.buttons) if b.get_active())
 
 
 class Panel:
     def __init__(self, spec):
+        self.keyboard_only = not os.environ.get(
+            "AB_INPUT_DEVICE"
+        ) and not os.environ.get("AB_INPUT_MAP")
+        self.back_key = "Esc" if self.keyboard_only else "B"
+        self.accept_key = "Enter" if self.keyboard_only else "A"
         self.nodes = spec["nodes"]
         self.runner = Processes(self.nodes)
         self.broker = Broker(self.runner.authorize)
@@ -92,46 +104,25 @@ class Panel:
         Layer.set_layer(self.window, Layer.Layer.OVERLAY)
         Layer.set_keyboard_mode(self.window, Layer.KeyboardMode.EXCLUSIVE)
         self.window.connect("key-press-event", self.keyboard)
-        rect = self.window.get_display().get_monitor(0).get_geometry()
-        self.compact = rect.height < 410 or rect.width < 400
-        self.width = max(168, min(460, rect.width - (42 if self.compact else 72)))
+        from appearance import modal_panel, present, style, close_button
+
+        rect, self.compact = style(self.window)
+        self.width = max(168, min(540, rect.width - (46 if self.compact else 78)))
         self.saved = {}
-        css = Gtk.CssProvider()
-        css.load_from_data(b"""
-            window {background:#202328; color:#f3f5f7; border:3px solid #7fc8ff;}
-            label {font:17px sans-serif;}
-            #heading {font:bold 22px sans-serif; color:#7fc8ff;}
-            #help {color:#b0c1d2;font:15px sans-serif;}
-            button,entry,spinbutton {background:#303740; color:#f3f5f7; text-shadow:none;
-                 min-height:32px; border:1px solid #46515e; border-radius:6px; box-shadow:none;}
-            button:hover {background:#424f5e;}
-            #primary {background:#325472; color:white;}
-            #primary label {font-weight:bold;}
-            #compact label {font:15px sans-serif;}
-            #compact #heading {font:bold 19px sans-serif;}
-            #compact #help {font:14px sans-serif;}
-            #compact button {min-height:28px; padding:2px 6px;}
-            button:disabled {color:#7c8894;}
-            .current button {border:2px solid #7fc8ff;}
-            button:checked {background:#7fc8ff;color:#121c26;}
-            .current, #primary.current {box-shadow:inset 0 0 0 2px #7fc8ff;}
-        """)
-        Gtk.StyleContext.add_provider_for_screen(self.window.get_screen(), css, 600)
-        box = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL, spacing=6 if self.compact else 14
+        box = modal_panel(self.window, self.compact)
+        caption = app_title(self.nodes[0]["id"] if self.nodes else None, spec["title"])
+        self.title, self.phase = ui.heading(
+            box, caption, tr("设置参数"), "applications-engineering-symbolic"
         )
-        box.set_border_width(10 if self.compact else 20)
-        if self.compact:
-            self.window.set_name("compact")
-        self.window.add(box)
-        title = Gtk.Label(label=spec["title"], xalign=0)
-        title.set_name("heading")
-        title.set_ellipsize(3)
-        box.pack_start(title, False, False, 0)
+        self.title.set_tooltip_text(caption)
+        self.title.get_parent().pack_end(
+            close_button(lambda: self.input("B")), False, False, 0
+        )
+        self.scroll_only = False
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.scroll.set_size_request(
-            self.width, max(90, min(290, rect.height - (122 if self.compact else 172)))
+            self.width, max(76, min(286, rect.height - (202 if self.compact else 238)))
         )
         self.fields = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL, spacing=4 if self.compact else 9
@@ -151,10 +142,13 @@ class Panel:
         self.info.set_max_width_chars(max(12, min(32, (rect.width - 64) // 19)))
         box.pack_start(self.info, False, False, 0)
         self.chosen = {}
+        self.window.connect("set-focus", self.sync_focus)
         self.render()
+        present(self.window)
         self.window.show_all()
 
     def clear(self):
+        self.scroll_only = False
         for widget in self.fields.get_children() + self.footer.get_children():
             widget.destroy()
         self.entries = []
@@ -177,6 +171,17 @@ class Panel:
             self.add(widget)
         return widget
 
+    def sync_focus(self, window, widget):
+        if not widget:
+            return
+        for i, (w, _) in enumerate(self.entries):
+            if w == widget or widget.is_ancestor(w):
+                self.index = i
+                for j, (item, _) in enumerate(self.entries):
+                    ctx = item.get_style_context()
+                    (ctx.add_class if j == i else ctx.remove_class)("current")
+                break
+
     def focus(self):
         for i, (w, _) in enumerate(self.entries):
             if i == self.index:
@@ -194,15 +199,28 @@ class Panel:
     def render(self, index=0):
         self.clear()
         self.picking = False
+        self.phase.set_text(tr("设置参数"))
         self.getters = {}
         if not self.nodes:
-            self.info.set_text("当前没有可用动作，按 B 返回")
+            self.info.set_text(
+                tr("当前没有可用动作，按 {0} 返回").format(self.back_key)
+            )
             return
         self.node = node = self.nodes[index]
+        self.leaves = [item for item in walk(node) if not item["children"]]
+        if len(self.leaves) > 1 and not self.compact:
+            ui.add(
+                self.fields,
+                ui.label(
+                    "   →   ".join(tr(item["spec"]["label"]) for item in self.leaves),
+                    "accent",
+                    True,
+                ),
+            )
         if len(self.nodes) > 1:
             menu = Gtk.ComboBoxText()
             for item in self.nodes:
-                menu.append_text(item["spec"]["label"])
+                menu.append_text(tr(item["spec"]["label"]))
             menu.set_active(index)
             menu.connect(
                 "changed",
@@ -211,43 +229,63 @@ class Panel:
             self.add(menu, "choice")
         values, errors = self.broker.read(node, self.targets[node["id"]], node["state"])
         for k, t in node["state"].items():
-            text = t.get("label", k) + " · " + str(values.get(k, errors.get(k)))
-            self.fields.pack_start(Gtk.Label(label=text, xalign=0), False, False, 0)
+            text = tr(t.get("label", k)) + " · " + str(values.get(k, errors.get(k)))
+            ui.add(self.fields, ui.label(text, "subtle", True))
         for name, kind, t in controls(node, self.width):
-            label = Gtk.Label(label=t.get("label", name), xalign=0)
-            label.set_ellipsize(3)
-            self.fields.pack_start(label, False, False, 0)
+            ui.add(self.fields, ui.label(tr(t.get("label", name)), "emphasis", True))
             default = self.saved.get((index, name), t.get("default"))
             if kind == "file":
-                self.button(
-                    self.chosen[name].name + "  ·  更换"
-                    if name in self.chosen
-                    else "选择文件",
-                    lambda n=name: self.browse(n, Path.home(), index),
-                )
-                self.getters[name] = lambda n=name, r=t["resource"]: self.runner.grant(
-                    self.chosen[n], r
-                )
-                if name in self.chosen and not self.compact:
-                    path = self.chosen[name]
+                path = self.chosen.get((index, name))
+                if path:
                     try:
-                        size = path.stat().st_size
-                        self.fields.pack_start(
-                            Gtk.Label(
-                                label=f"{path.suffix.upper()} · {size:,} B", xalign=0
-                            ),
-                            False,
-                            False,
-                            0,
-                        )
+                        size = ui.size_text(path.stat().st_size)
                     except OSError:
-                        self.chosen.pop(name, None)
+                        self.chosen.pop((index, name), None)
+                        path = None
+                w = Gtk.Button()
+                ui.tag(w, "chooser")
+                row = ui.box(gap=12)
+                ui.add(row, ui.icon("document-open-symbolic"))
+                group = ui.add(row, ui.box(True, 3), True)
+                text = ui.add(group, ui.label(path.name if path else tr("选择文件")))
+                text.set_ellipsize(2)
+                hint = {"video": "MP4、MOV、M4V", "image": "JPG、PNG、WEBP"}.get(
+                    t["resource"], tr("浏览本机文件")
+                )
+                ui.add(
+                    group,
+                    ui.label(
+                        size + "  ·  " + str(path.parent) if path else hint, "subtle"
+                    ),
+                )
+                if path:
+                    w.set_tooltip_text(str(path))
+                ui.add(row, ui.icon("go-next-symbolic"))
+                w.add(row)
+                folder = path.parent if path else Path.home()
+                w.connect(
+                    "clicked", lambda _, n=name, d=folder: self.browse(n, d, index)
+                )
+                self.add(w)
+                self.getters[name] = lambda n=name, r=t["resource"]: self.runner.grant(
+                    self.chosen[index, n], r
+                )
                 continue
             if kind == "switch":
                 w = Gtk.Switch()
                 w.set_active(bool(default))
                 get = w.get_active
             elif kind in ("choice", "segmented"):
+                if kind == "segmented":
+                    sizes = [
+                        self.window.create_pango_layout("✓ " + tr(v)).get_pixel_size()[
+                            0
+                        ]
+                        + 36
+                        for _, v in choices(t)
+                    ]
+                    if max(sizes) * len(sizes) > self.width - 16:
+                        kind = "choice"
                 w, get = selector(t, kind, default)
             elif kind == "slider":
                 w = Gtk.Scale.new_with_range(
@@ -280,17 +318,19 @@ class Panel:
                 kind = "text"
             self.add(w, kind)
             self.getters[name] = get
-        button = self.button(node["spec"]["label"], self.preview)
+        button = self.button(tr("核对并继续"), self.preview, True)
         button.set_name("primary")
         unavailable = not self.runner.available(node)
         blocked = any(values.get(k) != v for k, v in node["spec"]["when"].items())
         button.set_sensitive(not (unavailable or blocked))
         self.info.set_text(
-            "缺少依赖或计划尚未获批"
+            tr("缺少依赖或计划尚未获批")
             if unavailable
-            else "状态未知或条件不满足"
+            else tr("状态未知或条件不满足")
             if blocked
-            else "↑↓ 选择   ←→ 调整   A 操作   B 返回"
+            else tr("↑↓ 选择   ←→ 调整   {0} 操作   {1} 返回").format(
+                self.accept_key, self.back_key
+            )
         )
         self.fields.show_all()
         self.focus()
@@ -329,69 +369,97 @@ class Panel:
                 key=lambda p: (not p.is_dir(), p.name),
             )
         except OSError:
-            self.info.set_text("无法读取目录")
+            self.info.set_text(tr("无法读取目录"))
             return
         self.clear()
         self.picking = True
+        self.phase.set_text(tr("选择文件"))
         self.back = lambda: self.render(index)
-        self.button("返回表单", self.back)
+        self.button(tr("返回表单"), self.back)
         if folder != folder.parent:
-            self.button("上一层", lambda: self.browse(name, folder.parent, index))
+            self.button(tr("上一层"), lambda: self.browse(name, folder.parent, index))
 
         def choose(p):
             if p.is_dir():
                 self.browse(name, p, index)
             else:
-                self.chosen[name] = p
+                self.chosen[index, name] = p
                 self.render(index)
 
         if resource == "directory":
 
             def choose_dir():
-                self.chosen[name] = folder
+                self.chosen[index, name] = folder
                 self.render(index)
 
-            self.button("选择此目录", choose_dir)
+            self.button(tr("选择此目录"), choose_dir)
+        ui.add(self.fields, ui.label(str(folder), "subtle", True))
+        if not options:
+            ui.add(self.fields, ui.label(tr("此目录没有可选文件"), "subtle", True))
         for p in options:
-            self.button(
-                ("目录 · " if p.is_dir() else "") + p.name, lambda p=p: choose(p)
+            w = self.button(
+                (tr("目录 · ") if p.is_dir() else "") + p.name, lambda p=p: choose(p)
             )
-        self.info.set_text("选择本机文件 · B 返回")
+            w.get_child().set_ellipsize(2)
+            w.set_tooltip_text(str(p))
+            w.get_child().set_xalign(0)
+        self.info.set_text(tr("选择本机文件 · {0} 返回").format(self.back_key))
         self.fields.show_all()
         self.focus()
 
     def preview(self):
+        if self.busy or self.pending:
+            return
+        self.runner.resources.clear()
+        index = self.nodes.index(self.node)
         try:
             args = {k: get() for k, get in self.getters.items()}
+            values = {
+                k: self.chosen[index, k]
+                if self.node["spec"]["parameters"][k]["type"] == "resource"
+                else v
+                for k, v in args.items()
+            }
+            paths = destinations(self.node, values)
             self.pending = self.broker.propose(self.node, args, self.targets, "manual")
         except (KeyError, TypeError, ValueError, OSError):
-            self.info.set_text("请检查输入、文件类型或所需能力")
+            self.info.set_text(tr("请先选择有效文件，并检查输入和参数"))
             return
-        self.remember(self.nodes.index(self.node))
-        details = [] if self.compact else [self.node["spec"]["label"]]
-        for k, v in args.items():
+        self.remember(index)
+        self.clear()
+        self.phase.set_text(tr("核对") if self.compact else tr("执行前核对"))
+        self.scroll_only = True
+        self.original = list(self.runner.resources.values())
+        group = ui.card(self.fields)
+        for k, v in values.items():
             t = self.node["spec"]["parameters"][k]
             if t["type"] == "enum":
-                v = dict(choices(t))[v]
-            details.append(
-                t.get("label", k)
-                + " · "
-                + (str(self.chosen[k]) if t["type"] == "resource" else str(v))
+                v = tr(dict(choices(t))[v])
+            ui.add(
+                group,
+                ui.label(tr(t.get("label", k)) + "   ·   " + str(v), "subtle", True),
             )
-        details.extend(
-            x["id"] + " · " + x["spec"]["label"] for x in list(walk(self.node))[1:]
-        )
-        self.clear()
-        for text in details:
-            row = Gtk.Label(label=text, xalign=0)
-            row.set_line_wrap(True)
-            row.set_line_wrap_mode(2)
-            row.set_max_width_chars(max(12, self.width // 16))
-            self.fields.pack_start(row, False, False, 0)
-        self.button("确认", self.run, True).set_name("primary")
-        self.button("取消", self.reset, True)
+        conflict = False
+        for i, (node, path) in enumerate(zip(self.leaves, paths), 1):
+            exists = os.path.lexists(path)
+            conflict |= exists
+            ui.step(
+                self.fields,
+                i,
+                tr(node["spec"]["label"]),
+                path.name + (tr("  ·  已存在") if exists else ""),
+            )
+        self.button(tr("确认执行"), self.run, True).set_name("primary")
+        self.button(tr("返回修改"), self.reset, True)
         self.fields.show_all()
-        self.info.set_text("A 确认 · B 取消")
+        self.info.set_text(
+            tr("同名文件已存在，无法覆盖，请换文件或调整参数")
+            if conflict
+            else tr("↑ ↓ 查看 · 原目录新增 {0} 份，保留原件").format(len(paths))
+        )
+        if conflict:
+            self.entries[0][0].set_sensitive(False)
+            self.index = 1
         self.focus()
 
     def reset(self):
@@ -399,7 +467,42 @@ class Panel:
         self.broker.invalidate()
         self.runner.resources.clear()
         self.runner.bound.clear()
+        self.runner.issuers.clear()
+        self.runner.recipients.clear()
         self.render(self.nodes.index(self.node))
+
+    def running(self, index, phase):
+        if not self.busy:
+            return
+        for w in self.fields.get_children():
+            w.destroy()
+        self.phase.set_text(f"{index + 1} / {len(self.leaves)}")
+        for i, node in enumerate(self.leaves):
+            done = i < index or (i == index and phase == "已验证")
+            state = "done" if done else "running" if i == index else ""
+            description = (
+                tr("已验证") if done else tr(phase) if i == index else tr("等待上一步")
+            )
+            row = ui.step(
+                self.fields, i + 1, tr(node["spec"]["label"]), description, state
+            )
+            if i == index:
+                row.connect(
+                    "size-allocate",
+                    lambda w, a: self.scroll.get_vadjustment().clamp_page(
+                        a.y, a.y + a.height
+                    ),
+                )
+        self.fields.show_all()
+        self.info.set_text(
+            tr("正在停止，保留已保存的文件")
+            if self.cancel.is_set()
+            else tr("取消后保留已保存的文件")
+        )
+
+    def stop(self):
+        self.cancel.set()
+        self.info.set_text(tr("正在停止，保留已保存的文件"))
 
     def run(self):
         if self.busy or not self.pending:
@@ -407,44 +510,125 @@ class Panel:
         self.busy = True
         self.cancel.clear()
         self.runner.output = None
+        self.runner.published.clear()
         self.clear()
-        spinner = Gtk.Spinner()
-        spinner.start()
-        self.fields.pack_start(spinner, False, False, 0)
-        self.button("取消", self.cancel.set)
-        self.fields.show_all()
-        self.info.set_text("正在执行 · B 取消")
-
-        def done(result):
-            self.busy = False
-            self.reset()
-            self.fields.set_sensitive(True)
-            label = {
-                "verified": "已验证",
-                "already_satisfied": "已满足",
-                "rejected": "未授权或输入已变化",
-                "cancelled": "已取消",
-                "failed": "处理失败或目标已存在",
-                "timeout": "超时",
-                "delivered": "已交付，未验证",
-            }.get(result["status"], "结果未知")
-            self.info.set_text(
-                label + (" · " + self.runner.output.name if self.runner.output else "")
-            )
+        self.button(tr("取消处理"), self.stop, True)
+        self.focus()
+        self.running(0, tr("检查输入与权限"))
+        self.runner.progress = lambda *args: GLib.idle_add(self.running, *args)
 
         def work(token):
             try:
                 result = self.broker.execute(token, self.cancel)
             except Exception:
                 result = {"status": "unknown"}
-            GLib.idle_add(done, result)
+            GLib.idle_add(self.finished, result)
 
         threading.Thread(target=work, args=(self.pending,)).start()
 
+    def finished(self, result):
+        self.busy = False
+        self.pending = None
+        self.picking = True
+        self.back = self.reset
+        self.clear()
+        self.scroll_only = True
+        status = result["status"]
+        success = status == "verified"
+        message = tr(result.get("reason")) or {
+            "verified": tr("全部步骤已验证"),
+            "already_satisfied": tr("已满足"),
+            "rejected": tr("授权、输入或确认有效期已变化"),
+            "cancelled": tr("已取消"),
+            "failed": tr("处理或校验失败"),
+            "timeout": tr("处理超时"),
+            "delivered": tr("已交付，未验证"),
+        }.get(status, tr("结果未知，请核对文件"))
+        files = list(self.runner.published)
+        self.phase.set_text(
+            tr("已完成")
+            if success
+            else tr("已取消")
+            if status == "cancelled"
+            else tr("未完成")
+        )
+        ui.add(
+            self.fields, ui.label(message, "success" if success else "warning", True)
+        )
+        if not success:
+            total = len(self.leaves)
+            current = min(total, len(files) + 1)
+            ui.add(
+                self.fields,
+                ui.label(
+                    tr("第 {0}/{1} 步停止，已保留 {2} 份，另有 {3} 步未执行。").format(
+                        current, total, len(files), total - current
+                    ),
+                    "subtle",
+                    True,
+                ),
+            )
+        for i, path in enumerate(files):
+            node = self.leaves[i]
+            try:
+                count = path.stat().st_size
+                size = ui.size_text(count)
+                if i == 0 and len(self.original) == 1 and self.original[0][1][2]:
+                    delta = count / self.original[0][1][2] - 1
+                    if abs(delta) >= 0.001:
+                        size += f"  ({delta:+.1%})"
+            except OSError:
+                size = tr("文件已移动或不可读")
+            verified = (
+                i < len(result["steps"])
+                and result["steps"][i]["verification"] == "verified"
+                if "steps" in result
+                else False
+            )
+            what = (
+                tr("逐字节一致")
+                if "same_bytes" in node["spec"]["verify"]
+                else tr("通过输出校验")
+            )
+            row = ui.step(
+                self.fields,
+                i + 1,
+                path.name,
+                size + "   ·   " + (what if verified else tr("请复核")),
+                "done" if verified else "",
+            )
+            row.set_tooltip_text(str(path))
+        if files:
+            ui.add(
+                self.fields,
+                ui.label(tr("保存位置    ") + str(files[0].parent), "subtle", True),
+            )
+        try:
+            unchanged = all(
+                fingerprint(path.lstat()) == stamp for path, stamp, _ in self.original
+            )
+        except OSError:
+            unchanged = False
+        self.info.set_text(
+            tr("原文件未变  ·  ↑ ↓ 滚动查看")
+            if unchanged
+            else tr("原文件状态已变化，请检查")
+        )
+        self.button(tr("返回表单"), self.reset, True).set_name("primary")
+        self.fields.show_all()
+        self.focus()
+
     def input(self, key):
+        if key == "LEAVE":
+            self.info.set_text(
+                tr("正在处理，按 {0} 取消并保留已保存文件").format(self.back_key)
+                if self.busy
+                else tr("表单已保留，按 {0} 返回后再切换").format(self.back_key)
+            )
+            return
         if self.busy:
             if key == "B":
-                self.cancel.set()
+                self.stop()
             return
         if key == "B":
             if self.pending:
@@ -458,7 +642,12 @@ class Panel:
             return
         w, kind = self.entries[self.index]
         delta = 1 if key in ("RIGHT", "DOWN") else -1
-        if key in ("UP", "DOWN"):
+        if self.scroll_only and key in ("UP", "DOWN"):
+            ui.scroll_by(self.scroll, delta)
+        elif self.scroll_only and key in ("LEFT", "RIGHT") and len(self.entries) > 1:
+            self.index = (self.index + delta) % len(self.entries)
+            self.focus()
+        elif key in ("UP", "DOWN"):
             self.index = (self.index + delta) % len(self.entries)
             self.focus()
         elif kind == "segmented" and key in ("A", "LEFT", "RIGHT"):
@@ -491,7 +680,14 @@ class Panel:
             "Right": "RIGHT",
             "Escape": "B",
             "Return": "A",
+            "KP_Enter": "A",
         }.get(Gdk.keyval_name(event.keyval))
+        if (
+            key in ("LEFT", "RIGHT")
+            and self.entries
+            and self.entries[self.index][1] == "text"
+        ):
+            return False
         if key:
             self.input(key)
         return bool(key)
@@ -504,6 +700,8 @@ if __name__ == "__main__":
     gi.require_version("Gdk", "3.0")
     gi.require_version("GtkLayerShell", "0.1")
     from gi.repository import Gtk, GLib, Gdk, GtkLayerShell as Layer
+
+    import sheets as ui
 
     source = os.fdopen(0, "rb", buffering=0)
     panel = Panel(json.loads(source.readline()))

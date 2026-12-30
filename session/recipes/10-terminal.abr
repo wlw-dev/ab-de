@@ -1,6 +1,6 @@
 ---
 version: 2
-revision: 1
+revision: 2
 kind: application
 id: terminal
 interface: tui
@@ -10,7 +10,7 @@ launch:
   argv: [bash]
   requires: [bash]
 bridges:
-  - {id: org.ab.readline, version: 1.0.0, protocol: ab.bridge@1, capabilities: [terminal.exec, input.text]}
+  - {id: org.ab.readline, version: 1.0.1, protocol: ab.bridge@1, capabilities: [terminal.exec, input.text]}
 actions:
   dictate: {label: 在光标处插入文字, implements: text.insert, run: {type: call, executor: ab.bridge@1, method: input.text}}
   input.up:

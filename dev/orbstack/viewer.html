@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AB DE · OrbStack</title>
+<style>
+*{box-sizing:border-box}
+body{height:100dvh;display:flex;flex-direction:column;background:#191919;color:#fffaf6;margin:0;font:14px system-ui,sans-serif}
+header,nav,button,h1,#mic{display:flex;align-items:center;gap:8px}
+header{justify-content:space-between;padding:9px 14px 11px;flex-wrap:wrap;border-bottom:1px solid #6d625f}
+h1{font-size:16px;letter-spacing:1px;margin:0}
+small,#mic-note{font-size:13px;font-weight:400;color:#d2cec8;letter-spacing:0}
+nav,#mic{flex-wrap:wrap}
+button{justify-content:center;min-height:44px;min-width:44px;background:#f3e8e2;border:1px solid #1e1718;border-radius:3px;color:#1e1718;font:inherit;padding:6px 11px;cursor:pointer;touch-action:manipulation;box-shadow:1px 2px #b4aca2}
+button:focus-visible{outline:2px solid #fffaf6;outline-offset:2px}
+button:disabled{opacity:.4}
+button[data-key="Space"]{background:#b0e3dc;font-weight:600}
+button:enabled:hover{background:#fffaf6}
+button:enabled:active,[data-mic].recording{background:#fac869;color:#442e0f;box-shadow:none;transform:translateY(2px)}
+i{width:8px;height:8px;background:#fac869}
+.live i{background:#b0e3dc}
+main{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
+#view{width:100%;height:100%;min-height:0;min-width:0;overflow:hidden}
+#message{position:absolute;color:#1e1718;background:#faf0e8;border-radius:3px;padding:16px}
+[data-mic]{user-select:none;-webkit-user-select:none;touch-action:none;font-weight:600}
+@media(max-width:1080px){h1 small{display:none}nav{gap:5px}button{padding:6px 8px}}
+@media(max-width:720px){header{max-height:38dvh;overflow:auto}nav{order:1}}
+</style>
+<header><h1><i></i> AB DE <small>OrbStack · Debian 13</small></h1>
+<nav><button data-key="Space">应用</button><button data-key="ArrowLeft">← 左列</button><button data-key="ArrowRight">右列 →</button><button data-key="KeyO">全览</button><button data-key="KeyR">列宽</button><button data-key="Escape">返回 Esc</button><button id="full">全屏</button></nav>
+<div id="mic"><span id="mic-note" role="status">Mac 麦克风</span>
+<button data-mic="dictate" title="按住说话，松开预览，确认后写入当前应用"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"><rect x="7" y="1" width="6" height="11" rx="3"/><path d="M4 9a6 6 0 0 0 12 0M10 15v3M7 18h6"/></svg>按住听写</button>
+<button data-mic="agent" title="说「做个压缩视频再备份的工具」。普通问答需配置模型密钥">按住问助手</button></div></header>
+<main><div id="view"></div><div id="message" role="status">正在连接虚拟桌面…</div></main>
+<script type="module">
+import {cancelMic} from './mic.js'
+import RFB from './core/rfb.js'
+const screen=document.querySelector('#view'), message=document.querySelector('#message')
+const keys={Escape:0xff1b,Space:32, ArrowLeft:0xff51, ArrowRight:0xff53, KeyO:111, KeyR:114}
+const rfb=new RFB(screen,'ws://'+location.host+'/desktop',{shared:true})
+rfb.scaleViewport=true
+rfb.background='#191919'
+rfb.qualityLevel=8
+function live(on) {
+  document.body.classList.toggle('live',on)
+  message.hidden=on
+  if(!on)cancelMic()
+  document.querySelectorAll('[data-key],[data-mic]').forEach(b=>b.disabled=!on)
+}
+live(false)
+rfb.addEventListener('connect',()=>{live(true);rfb.focus()})
+rfb.addEventListener('disconnect',()=>{live(false);message.textContent='桌面已断开，请确认 ab-desktop 正在运行后刷新页面。'})
+for(const button of document.querySelectorAll('[data-key]')) button.onclick=()=>{
+  const code=button.dataset.key
+  cancelMic()
+  rfb.focus()
+  if(code!=='Escape')rfb.sendKey(0xffe9,'AltLeft',true)
+  rfb.sendKey(keys[code],code)
+  if(code!=='Escape')rfb.sendKey(0xffe9,'AltLeft',false)
+}
+const full=document.querySelector('#full')
+full.onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();rfb.focus()}
+document.addEventListener('fullscreenchange',()=>full.textContent=document.fullscreenElement?'退出全屏':'全屏')
+</script>
+</html>

@@ -52,6 +52,50 @@ def transcode(nodes, source, scenario):
 
     data = source.read_bytes()
     assert runner.available(node)
+    if scenario.startswith("chain"):
+        from dataclasses import replace
+
+        compressed = source.with_name(source.stem + "-standard.mp4")
+        backup = compressed.with_suffix(".bak")
+        if scenario == "chain_collision":
+            backup.write_bytes(b"keep")
+        result = run()
+        assert source.read_bytes() == data
+        steps = result["steps"]
+        if scenario in ("chain_probe", "chain_bytes"):
+            assert result["status"] == "failed" and len(steps) == 1, result
+            assert not compressed.exists() and not backup.exists()
+            return
+        assert len(steps) == 2 and steps[0]["verification"] == "verified", result
+        grant = steps[0]["outputs"]["output"]
+        if scenario == "chain_collision":
+            assert result["status"] == "failed" and "outputs" not in result, result
+            assert compressed.is_file() and backup.read_bytes() == b"keep"
+            return
+        assert result["status"] == "verified", result
+        assert result["outputs"] == {
+            "compressed": grant,
+            "backup_file": steps[1]["outputs"]["duplicate"],
+        }
+        assert compressed.read_bytes() == backup.read_bytes() != data
+        owner, recipient = selected["ffmpeg"], selected["copy"]
+        token = result["request"]
+
+        def denied(g=grant, t=token, src=owner, dst=recipient):
+            try:
+                runner.file_view(g, t, src, dst)
+            except (ValueError, KeyError):
+                return
+            raise AssertionError("接受了无效资源")
+
+        denied(t="unrelated")
+        denied(src=recipient)
+        denied(dst=replace(recipient, session="other"))
+        denied(dst=replace(recipient, device="other"))
+        denied(g=dict(grant, handle="unknown"))
+        compressed.write_bytes(b"changed")
+        denied()
+        return
     if scenario == "copy":
         result = run()
         assert result["status"] == "verified", result
@@ -131,6 +175,20 @@ def main(binary, gtk, scenario="video"):
             leaf.unlink()
             (apps / "80-compressor.abr").unlink()
             shutil.copy(ROOT / "tests/copy.abr", apps)
+        elif scenario.startswith("chain"):
+            (apps / "80-compressor.abr").unlink()
+            shutil.copy(ROOT / "tests/pipeline.abr", apps / "01-archive.abr")
+            shutil.copy(ROOT / "tests/copy.abr", apps)
+            if scenario == "chain_probe":
+                leaf.write_text(
+                    leaf.read_text().replace("equals: h264", "equals: bogus")
+                )
+            if scenario == "chain_bytes":
+                leaf.write_text(
+                    leaf.read_text().replace(
+                        "timeout_ms: 3000", "timeout_ms: 3000\n      same_bytes: source"
+                    )
+                )
         elif scenario != "video":
             a, z = {
                 "probe": ("equals: h264", "equals: bogus"),
@@ -151,17 +209,28 @@ def main(binary, gtk, scenario="video"):
 
         shutil.copy(ROOT / "session/install.py", home)
         install(binary, home, *apps.glob("*.abr"))
-        for item in ("launcher.abr", "capabilities.py", "ab_values.py", "process.py"):
+        for item in (
+            "launcher.abr",
+            "capabilities.py",
+            "ab_de_values.py",
+            "process.py",
+        ):
             shutil.copy(ROOT / "session" / item, home)
         (home / "launcher.py").write_text("""
 import sys,json
 items=json.loads(sys.stdin.readline())
-assert len(items)==1 and items[0]["cmd"]=="表单"
+assert len(items) in (1,2) and items[0]["cmd"]=="表单"
 assert not items[0]["missing"],items
 if sys.stdin.readline().strip()=="open":print(0)
 """)
         if gtk:
             shutil.copy(ROOT / "session/forms.py", home)
+            shutil.copy(ROOT / "session/sheets.py", home)
+            shutil.copy(ROOT / "session/appearance.py", home)
+            shutil.copy(ROOT / "session/motion.py", home)
+            shutil.copy(ROOT / "session/themes.py", home)
+            shutil.copy(ROOT / "session/language.py", home)
+            shutil.copy(ROOT / "session/english.py", home)
         else:
             (home / "forms.py").write_text("""
 from pathlib import Path
@@ -223,7 +292,13 @@ sys.stdin.readline()
                         )
                         return (
                             value["app"]
-                            == ("copy" if scenario == "copy" else "compressor")
+                            == (
+                                "archive"
+                                if scenario.startswith("chain")
+                                else "copy"
+                                if scenario == "copy"
+                                else "compressor"
+                            )
                             and value["actions"] == {}
                         )
 
@@ -251,9 +326,15 @@ sys.stdin.readline()
                         wait(lambda: (home / "bundle").exists())
                         nodes = json.loads((home / "bundle").read_text())["nodes"]
                         assert [n["action"] for n in nodes] == (
-                            ["duplicate"] if scenario == "copy" else ["compress"]
+                            ["start"]
+                            if scenario.startswith("chain")
+                            else ["duplicate"]
+                            if scenario == "copy"
+                            else ["compress"]
                         )
-                        assert len(nodes[0]["fields"]) == 2
+                        assert len(nodes[0]["fields"]) == (
+                            1 if scenario.startswith("chain") else 2
+                        )
                         transcode(nodes, source, scenario)
                         keys("B")
                 assert host.wait(timeout=5) == 0
@@ -267,5 +348,14 @@ sys.stdin.readline()
 if __name__ == "__main__":
     main(Path(sys.argv[1]).resolve(), "--gtk" in sys.argv)
     if "--gtk" not in sys.argv:
-        for case in ("changed", "probe", "timeout", "copy"):
+        for case in (
+            "changed",
+            "probe",
+            "timeout",
+            "copy",
+            "chain",
+            "chain_probe",
+            "chain_bytes",
+            "chain_collision",
+        ):
             main(Path(sys.argv[1]).resolve(), False, case)

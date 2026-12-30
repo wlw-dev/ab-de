@@ -20,7 +20,7 @@ with TemporaryDirectory(dir="/tmp") as tmp:
     apps.mkdir()
     shutil.copy(ROOT / "session/launcher.abr", home)
     if "--gtk" in sys.argv:
-        for name in ("voice.py", "local_agent.py", "providers.py"):
+        for name in ("voice.py", "voice_bar.py", "local_agent.py", "providers.py", "appearance.py", "motion.py", "themes.py", "language.py", "english.py"):
             shutil.copy(ROOT / "session" / name, home)
     else:
         (home / "voice.py").write_text("""

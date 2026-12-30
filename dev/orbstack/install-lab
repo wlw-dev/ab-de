@@ -1,0 +1,18 @@
+#!/bin/bash
+# 仅在专用的空白 OrbStack 虚拟机内运行。已准备好上游 niri 和交叉编译产物。
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+base="$HOME/.local/share/ab-de"
+mkdir -p "$base/bin" "$base/fonts" "$HOME/.config/systemd/user"
+install -m644 session/fonts/SpaceGrotesk.ttf session/fonts/OFL.txt "$base/fonts/"
+install -m755 ab-de ab-local-agent "$base/bin/"
+install -m755 session/start dev/orbstack/virtual-session "$base/"
+install -m644 session/*.py dev/orbstack/microphone.py session/launcher.abr session/config.kdl dev/orbstack/output.conf "$base/"
+install -m644 dev/orbstack/ab-microphone.service dev/orbstack/ab-desktop.service "$HOME/.config/systemd/user/"
+"$base/bin/niri" validate -c "$base/config.kdl"
+systemctl --user daemon-reload
+systemctl --user enable ab-microphone.service
+mkdir -p "$HOME/.config/foot"
+if [ ! -f "$HOME/.config/foot/foot.ini" ]; then
+    install -m644 dev/orbstack/foot.ini "$HOME/.config/foot/foot.ini"
+fi

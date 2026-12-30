@@ -101,7 +101,10 @@ pub fn subscribe(mut session: UnixStream, tx: Sender<Event>) -> io::Result<()> {
             }
             // 标题、窗口布局和指针等无关变化无需构造 JSON 对象。
             if line.contains("\"WindowFocusChanged\"") {
-                if tx.send(Event::FocusChanged).is_err() {
+                let id = serde_json::from_str::<Value>(&line)
+                    .ok()
+                    .and_then(|v| v["WindowFocusChanged"]["id"].as_u64());
+                if tx.send(Event::FocusChanged(id)).is_err() {
                     return;
                 }
                 continue;

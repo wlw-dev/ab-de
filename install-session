@@ -1,0 +1,23 @@
+#!/bin/sh
+# 给发行版打包用。只写暂存目录，不改登录管理器、用户配置或默认会话。
+set -eu
+cd "$(dirname "$0")"
+case "${DESTDIR:-}" in
+    /*) ;;
+    *) echo "请指定独立的绝对暂存目录 DESTDIR" >&2; exit 2;;
+esac
+mkdir -p "$DESTDIR"
+DESTDIR=$(cd "$DESTDIR" && pwd -P)
+test "$DESTDIR" != / || exit 2
+base="$DESTDIR/usr/lib/ab-de"
+host=${AB_BIN:-target/release/ab-de}
+agent=${AB_AGENT_BIN:-local-agent/target/release/ab-local-agent}
+test -x "$host" && test -x "$agent" || { echo "需要宿主与原生助手 release 构建" >&2; exit 1; }
+install -d "$base/bin" "$base/fonts" "$base/recipes" "$DESTDIR/usr/share/wayland-sessions"
+install -m755 "$host" "$base/bin/ab-de"
+install -m755 "$agent" "$base/bin/ab-local-agent"
+install -m755 session/login session/start "$base/"
+install -m644 session/*.py session/config.kdl session/launcher.abr "$base/"
+install -m644 session/fonts/SpaceGrotesk.ttf session/fonts/OFL.txt "$base/fonts/"
+install -m644 session/recipes/10-terminal.abr session/recipes/20-monitor.abr session/recipes/60-settings.abr "$base/recipes/"
+install -m644 session/ab-de.desktop "$DESTDIR/usr/share/wayland-sessions/"

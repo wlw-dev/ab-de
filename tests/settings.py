@@ -1,39 +1,101 @@
-"""在已有 Wayland 会话中验证设置页。只使用临时配置，不显示窗口或读真实密钥。"""
+"""在隔离配置中验证 GTK 分类、窄屏、保存、放弃和移除。"""
+
 import os
 from pathlib import Path
-import runpy
 import sys
 import tempfile
+from unittest.mock import patch
 
-import gi
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "session"))
+import providers
+import settings
 
-gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk  # noqa: E402
-
-session = Path(__file__).resolve().parents[1] / "session"
-sys.path.insert(0, str(session))
-import providers  # noqa: E402
-
-with tempfile.TemporaryDirectory() as directory:
-    os.environ["XDG_CONFIG_HOME"] = directory
+with (
+    tempfile.TemporaryDirectory() as directory,
+    patch.dict(os.environ, XDG_CONFIG_HOME=directory),
+):
+    os.environ.pop("AB_MOTION_DIR", None)
+    os.environ.pop("AB_AGENT_MODEL", None)
+    os.environ.pop("AB_LOCAL_AGENT", None)
     assert not providers.load()
-    Gtk.main = lambda: None
-    Gtk.Window.show_all = lambda self: self.get_child().show_all()
-    app = runpy.run_path(str(session / "settings.py"))
-    fields = app["fields"]
-    save = app["button"].clicked
-    for key, values in fields.items():
-        assert not values[0].get_visibility()
-        values[0].set_text("mock-" + key)
-    save()
-    assert providers.load() == {"doubao": "mock-doubao", "deepseek": "mock-deepseek"}
-    assert all(not values[0].get_text() for values in fields.values())
-    fields["doubao"][0].set_text("replace")
-    fields["deepseek"][1].set_active(True)
-    save()
-    assert providers.load() == {"doubao": "replace"}
-    assert not fields["deepseek"][1].get_sensitive()
-    assert app["box"].get_preferred_width()[0] <= 320
-    heights = [app["box"].get_preferred_height_for_width(w)[0] for w in (320, 480, 900)]
-    assert heights[0] >= heights[-1] > 0
-print("通过密钥保存、替换、删除与窄屏布局检查")
+    settings.GLib.set_prgname("ab-settings")
+    app = settings.Settings()
+    app.win.hide()
+    assert app.controls[0].is_sensitive()
+    assert not next(w for w in app.controls if (w.get_accessible().get_name() or "").startswith("niri")).is_sensitive()
+    for width in (320, 480, 900):
+        app.win.resize(width, 400)
+        app.resize(app.win, type("Rect", (), {"width": width, "height": 400}))
+        app.adapt()
+        assert app.wide == (width >= 570)
+        app.select(1, True)
+        assert app.side.get_visible() == app.wide
+        assert app.scroll.get_visible()
+        app.back()
+        assert app.side.get_visible()
+        assert app.scroll.get_visible() == app.wide
+        assert app.win.get_preferred_width()[0] <= 320
+
+    app.select(1, True)
+    app.edit("deepseek")
+    assert not app.entry.get_visibility()
+    app.entry.set_text("demo")
+    app.submit()
+    assert providers.load() == {"deepseek": "demo"}
+    app.edit("deepseek")
+    assert not app.entry.get_text()
+    app.entry.set_text("discard")
+    assert app.request_close()
+    assert app.editing == "confirm"
+    app.back()
+    assert not app.closed and app.entry.get_text() == "discard"
+    app.back()
+    assert app.editing == "confirm"
+    app.back()
+    assert app.entry.get_text() == "discard"
+    app.select(2, True)
+    app.controls[-1].clicked()
+    assert app.page == 2 and app.editing is None
+    app.edit("doubao")
+    app.entry.set_text("speech-test")
+    app.submit()
+    assert providers.load() == {"doubao": "speech-test", "deepseek": "demo"}
+    app.edit("doubao")
+    app.entry.set_text("replace")
+    app.submit()
+    assert providers.load()["doubao"] == "replace"
+    app.select(1, True)
+    app.edit("base")
+    app.entry.set_text("https://model.example.invalid/v1")
+    app.submit()
+    assert app.editing == "confirm"
+    app.controls[-1].clicked()
+    assert providers.load() == {
+        "doubao": "replace",
+        "base": "https://model.example.invalid/v1",
+    }
+    app.select(2, True)
+    app.edit("doubao")
+    app.controls[-1].clicked()
+    assert app.editing == "confirm"
+    app.controls[-1].clicked()
+    assert "doubao" not in providers.load()
+
+    def toggle_stream():
+        next(
+            w
+            for w in app.controls
+            if (w.get_accessible().get_name() or "").startswith("豆包实时识别")
+        ).clicked()
+
+    toggle_stream()
+    assert app.editing == "confirm"
+    app.back()
+    assert not providers.load().get("stream")
+    toggle_stream()
+    app.controls[-1].clicked()
+    assert providers.load()["stream"]
+    toggle_stream()
+    assert not providers.load()["stream"]
+    app.win.destroy()
+print("通过宽窄布局、导航、放弃/继续编辑、两项凭据保存、替换、换源解绑与确认移除")

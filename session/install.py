@@ -16,7 +16,9 @@ import time
 import urllib.parse
 import urllib.request
 
-HOME = Path(os.environ.get("AB_DE_HOME", Path.home() / ".local/share/ab-de")).resolve()
+HOME = Path(
+    os.getenv("AB_DE_DATA") or os.getenv("AB_DE_HOME") or Path.home() / ".local/share/ab-de"
+).resolve()
 HOST = Path(os.environ["AB_INSTALL_HOST"])
 CURRENT = HOME / "current"
 VERSIONS = HOME / "versions"
@@ -153,6 +155,16 @@ def confirm(changes):
 def apply(args):
     old = CURRENT.resolve(strict=True) if CURRENT.is_symlink() else None
     previous = read(old / "policy.json") if old else {"apps": {}, "packages": {}}
+    if args.derived:
+        check(
+            old
+            and old == args.base
+            and len(args.files) == 1
+            and not args.source
+            and not args.remove
+            and not args.rollback,
+            "受管版本已切换",
+        )
     if args.rollback:
         dest = Path(previous.get("previous", ""))
         check(
@@ -204,6 +216,14 @@ def apply(args):
                 info["digest"] == sha(data) and info["id"] not in incoming,
                 "描述重复或已变化",
             )
+            if args.derived:
+                check(
+                    info["digest"] == args.derived
+                    and info["id"] not in previous["apps"]
+                    and not info["bridges"]
+                    and not info["commands"],
+                    "草稿已变化",
+                )
             incoming[info["id"]] = (path.name, data)
         if args.remove:
             check(args.remove in previous["apps"], "未安装该描述")
@@ -250,6 +270,7 @@ def apply(args):
                 pkg = cached
                 data = (old / "code" / name).read_bytes()
             else:
+                check(not args.derived, "创建应用不能下载或更新组件")
                 if index is None:
                     index = fetch_index(source)
                 matches = [
@@ -297,6 +318,22 @@ def apply(args):
         if not changes and not args.remove:
             print("当前版本已安装")
             return
+        if args.derived:
+            check(
+                len(changes) == 1
+                and changes[0].get("摘要") == args.derived
+                and not changes[0]["需由系统包管理器提供"],
+                "存在未预览的变更",
+            )
+            approved = old / "approved.sha256"
+            check(
+                not approved.is_symlink()
+                and not approved.stat().st_mode & 0o022
+                and approved.stat().st_uid in (0, os.geteuid())
+                and set(approved.read_text().splitlines())
+                == {v["digest"] for v in previous["apps"].values()},
+                "授权已变化，请重新检查受管目录",
+            )
         if changes:
             confirm(changes)
         policy = {
@@ -319,6 +356,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("files", nargs="*", type=Path)
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--base", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--derived", help=argparse.SUPPRESS)
     parser.add_argument("--remove")
     parser.add_argument("--rollback", action="store_true")
     args = parser.parse_args()
@@ -329,7 +368,7 @@ def main():
     os.umask(0o077)
     VERSIONS.mkdir(parents=True, exist_ok=True)
     with (HOME / ".install.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if args.derived else 0))
         apply(args)
     print("已激活。请重新进入桌面，新会话握手后启用能力。")
 
